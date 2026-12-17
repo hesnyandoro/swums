@@ -96,4 +96,4 @@ export {
   type ReceiptSweeperDeps,
   type ReceiptSweeperSummary,
 } from './sweeper'
-export { renderSmsBody, type TemplateContext } from './templates'
+export { renderBillReadySms, renderSmsBody, type TemplateContext } from './templates'
