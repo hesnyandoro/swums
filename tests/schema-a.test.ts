@@ -149,8 +149,8 @@ describe.skipIf(!baseUrl)('migration runner on real Postgres', () => {
 
   it('applies a new migration exactly once', async () => {
     const root = scratchRoot()
-    writeFileSync(join(root, 'migrations', '0012_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
-    expect((await migrate(database, root, ['migrations'])).applied).toEqual(['migrations/0012_runner_probe.sql'])
+    writeFileSync(join(root, 'migrations', '0015_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
+    expect((await migrate(database, root, ['migrations'])).applied).toEqual(['migrations/0015_runner_probe.sql'])
     expect((await migrate(database, root, ['migrations'])).applied).toEqual([])
   })
 
@@ -162,15 +162,15 @@ describe.skipIf(!baseUrl)('migration runner on real Postgres', () => {
 
   it('rolls back a failing migration and records nothing for it', async () => {
     const root = scratchRoot()
-    writeFileSync(join(root, 'migrations', '0012_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
+    writeFileSync(join(root, 'migrations', '0015_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
     writeFileSync(
-      join(root, 'migrations', '0013_broken.sql'),
+      join(root, 'migrations', '0016_broken.sql'),
       'CREATE TABLE half_done (id integer);\nSELECT * FROM table_that_does_not_exist;\n',
     )
-    await expect(migrate(database, root, ['migrations'])).rejects.toThrow(/migrations\/0013_broken.sql/)
+    await expect(migrate(database, root, ['migrations'])).rejects.toThrow(/migrations\/0016_broken.sql/)
     const admin = await connect(database)
     try {
-      const history = await admin.query("SELECT 1 FROM swums_meta.schema_migrations WHERE name = '0013_broken.sql'")
+      const history = await admin.query("SELECT 1 FROM swums_meta.schema_migrations WHERE name = '0016_broken.sql'")
       expect(history.rowCount).toBe(0)
       const table = await admin.query("SELECT to_regclass('public.half_done') AS name")
       expect(table.rows[0]?.name).toBeNull()

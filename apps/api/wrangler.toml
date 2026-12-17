@@ -49,6 +49,10 @@ bucket_name = "swums-objects-local-placeholder"
 binding = "MPESA_INBOX"
 queue = "mpesa-inbox-local"
 
+[[queues.producers]]
+binding = "SMS_OUTBOX"
+queue = "sms-outbox-local"
+
 [[queues.consumers]]
 queue = "mpesa-inbox-local"
 max_batch_size = 10
@@ -62,6 +66,23 @@ dead_letter_queue = "mpesa-inbox-local-dlq"
 queue = "mpesa-inbox-local-dlq"
 max_batch_size = 10
 max_retries = 100
+
+# B2.02: SMS outbox send consumer (Notification row is the source of truth).
+[[queues.consumers]]
+queue = "sms-outbox-local"
+max_batch_size = 10
+max_concurrency = 2
+max_retries = 100
+dead_letter_queue = "sms-outbox-local-dlq"
+
+[[queues.consumers]]
+queue = "sms-outbox-local-dlq"
+max_batch_size = 10
+max_retries = 100
+
+# B1.16 STK Query + B2.02 receipt sweeper (every minute; sweeper filters by age).
+[triggers]
+crons = ["* * * * *"]
 
 [vars]
 ENVIRONMENT = "local"
@@ -102,6 +123,10 @@ bucket_name = "swums-objects-test-placeholder"
 binding = "MPESA_INBOX"
 queue = "mpesa-inbox-test"
 
+[[env.test.queues.producers]]
+binding = "SMS_OUTBOX"
+queue = "sms-outbox-test"
+
 [[env.test.queues.consumers]]
 queue = "mpesa-inbox-test"
 max_batch_size = 10
@@ -111,6 +136,18 @@ dead_letter_queue = "mpesa-inbox-test-dlq"
 
 [[env.test.queues.consumers]]
 queue = "mpesa-inbox-test-dlq"
+max_batch_size = 10
+max_retries = 100
+
+[[env.test.queues.consumers]]
+queue = "sms-outbox-test"
+max_batch_size = 10
+max_concurrency = 2
+max_retries = 100
+dead_letter_queue = "sms-outbox-test-dlq"
+
+[[env.test.queues.consumers]]
+queue = "sms-outbox-test-dlq"
 max_batch_size = 10
 max_retries = 100
 
@@ -155,6 +192,10 @@ bucket_name = "swums-objects-prod-placeholder"
 binding = "MPESA_INBOX"
 queue = "mpesa-inbox"
 
+[[env.production.queues.producers]]
+binding = "SMS_OUTBOX"
+queue = "sms-outbox"
+
 [[env.production.queues.consumers]]
 queue = "mpesa-inbox"
 max_batch_size = 10
@@ -164,6 +205,18 @@ dead_letter_queue = "mpesa-inbox-dlq"
 
 [[env.production.queues.consumers]]
 queue = "mpesa-inbox-dlq"
+max_batch_size = 10
+max_retries = 100
+
+[[env.production.queues.consumers]]
+queue = "sms-outbox"
+max_batch_size = 10
+max_concurrency = 2
+max_retries = 100
+dead_letter_queue = "sms-outbox-dlq"
+
+[[env.production.queues.consumers]]
+queue = "sms-outbox-dlq"
 max_batch_size = 10
 max_retries = 100
 
