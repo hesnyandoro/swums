@@ -92,4 +92,12 @@ export interface Env {
   AFRICAS_TALKING_API_KEY?: string
   AFRICAS_TALKING_USERNAME?: string
   AFRICAS_TALKING_FROM?: string
+  /**
+   * §12 operational alert channels (B2.10). Optional Worker secrets / vars.
+   * Alert dispatch must not depend on Postgres.
+   */
+  RESEND_API_KEY?: string
+  RESEND_FROM_EMAIL?: string
+  ALERT_TO_EMAIL?: string
+  ALERT_TO_SMS?: string
 }

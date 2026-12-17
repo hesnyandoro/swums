@@ -15,7 +15,17 @@ export {
 } from './africastalking'
 export {
   OK_AT_SEND_STATUS_CODES,
+  alertDeadLetterOps,
+  alertLedgerConsistency,
+  alertReaderSyncMissing,
+  alertReceiptsOver48h,
+  alertReconciliationFailure,
+  alertStaleDump,
+  alertUnmatchedBacklog,
   createConsoleAlertDispatcher,
+  createOpsAlertDispatcher,
+  createResendEmailSender,
+  formatAlertMessage,
   isOkAtSendStatusCode,
   maybeAlertAtDlrFailure,
   maybeAlertAtSendStatus,
@@ -24,6 +34,16 @@ export {
   type AlertEvent,
   type AtDlrFailureAlert,
   type AtSendStatusAlert,
+  type DeadLetterOpsAlert,
+  type LedgerConsistencyAlert,
+  type OpsAlertChannels,
+  type ReaderSyncMissingAlert,
+  type ReceiptOver48hAlert,
+  type ReconciliationFailureAlert,
+  type ResendEmailSender,
+  type ResendEnv,
+  type StaleDumpAlert,
+  type UnmatchedBacklogAlert,
 } from './alerts'
 export { handleSmsOutbox, type SmsOutboxConsumerDeps } from './consumer'
 export {
