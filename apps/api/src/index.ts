@@ -15,7 +15,9 @@ import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
 import {
   callbackImplementations,
+  handleMpesaInbox,
   handleMpesaInboxDlq,
+  isMpesaInbox,
   isMpesaInboxDlq,
   type MpesaInboxMessage,
 } from './modules/payments'
@@ -75,12 +77,19 @@ const app = createApp()
 export default {
   fetch: app.fetch,
   /**
-   * Queue entry: mpesa-inbox stays a B1.13 skeleton (retry, no ack).
-   * mpesa-inbox-dlq is handled here (B1.14 / INV-03): write R2, never Postgres.
+   * Queue dispatch by name:
+   * - mpesa-inbox-dlq (B1.14 / INV-03): write R2 dead-letter, never Postgres
+   * - mpesa-inbox (B1.13 / INV-01, INV-03): atomic ingest + retry delays
+   * Unknown queues keep the safe skeleton (retry, never ack-drop).
    */
   async queue(batch: MessageBatch, env: Env): Promise<void> {
     if (isMpesaInboxDlq(batch.queue)) {
       await handleMpesaInboxDlq(batch as MessageBatch<MpesaInboxMessage>, env)
+      return
+    }
+
+    if (isMpesaInbox(batch.queue)) {
+      await handleMpesaInbox(batch as MessageBatch<MpesaInboxMessage>, env)
       return
     }
 

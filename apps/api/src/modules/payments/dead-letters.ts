@@ -1,10 +1,15 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import type { DeadLetter } from '@swums/api-contract'
-import { nairobiDateString, type MpesaInboxMessage } from './inbox'
+import {
+  INBOX_QUEUE_NAME,
+  isMpesaInboxMessage,
+  nairobiDateString,
+  type MpesaInboxMessage,
+} from './inbox'
 
-/** Spec §5.3 logical inbox name used in R2 dead-letter paths (contract examples). */
-export const INBOX_QUEUE_NAME = 'mpesa-inbox' as const
+export { INBOX_QUEUE_NAME, isMpesaInboxMessage }
+
 /** Production DLQ name; local/test use env-suffixed names (see queue-policy.json). */
 export const DEAD_LETTER_QUEUE_NAME = 'mpesa-inbox-dlq' as const
 
@@ -43,20 +48,6 @@ export interface DeadLetterHandledMarker {
 }
 
 const KEY_PATTERN = /^dead-letter\/([^/]+)\/(\d{4}-\d{2}-\d{2})\/([^/]+)\.json$/
-
-export function isMpesaInboxMessage(value: unknown): value is MpesaInboxMessage {
-  if (!value || typeof value !== 'object') return false
-  const body = value as Record<string, unknown>
-  return (
-    body.version === 1 &&
-    (body.kind === 'daraja_c2b' || body.kind === 'daraja_stk') &&
-    typeof body.correlationId === 'string' &&
-    body.correlationId.length > 0 &&
-    typeof body.r2Key === 'string' &&
-    body.r2Key.length > 0 &&
-    typeof body.receivedAt === 'string'
-  )
-}
 
 /** R2 key: dead-letter/<queue>/YYYY-MM-DD/<id>.json (spec §5.3 / INV-03). */
 export function deadLetterR2Key(

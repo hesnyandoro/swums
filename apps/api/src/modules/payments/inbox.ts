@@ -16,6 +16,33 @@ export interface MpesaInboxMessage {
   receivedAt: string
 }
 
+/** Production inbox name; local/test use env-suffixed names (B1.04). */
+export const INBOX_QUEUE_NAME = 'mpesa-inbox' as const
+
+const MPESA_INBOX = /^mpesa-inbox(?:-local|-test)?$/
+
+/**
+ * True for local, test, or production mpesa-inbox (not the DLQ).
+ * Pair with B1.14's `isMpesaInboxDlq` in the Worker `queue()` dispatcher.
+ */
+export function isMpesaInbox(queueName: string): boolean {
+  return MPESA_INBOX.test(queueName)
+}
+
+export function isMpesaInboxMessage(value: unknown): value is MpesaInboxMessage {
+  if (!value || typeof value !== 'object') return false
+  const body = value as Record<string, unknown>
+  return (
+    body.version === 1 &&
+    (body.kind === 'daraja_c2b' || body.kind === 'daraja_stk') &&
+    typeof body.correlationId === 'string' &&
+    body.correlationId.length > 0 &&
+    typeof body.r2Key === 'string' &&
+    body.r2Key.length > 0 &&
+    typeof body.receivedAt === 'string'
+  )
+}
+
 export interface PersistCallbackInput {
   objects: R2Bucket
   queue: Queue<MpesaInboxMessage>

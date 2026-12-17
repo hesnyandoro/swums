@@ -34,13 +34,16 @@ describe('api skeleton', () => {
     expect(read.status).toBe(200)
   })
 
-  it('retries mpesa-inbox in the skeleton path and never uses waitUntil', () => {
+  it('dispatches inbox and DLQ by queue name and never uses waitUntil', () => {
     const source = readFileSync(new URL('../apps/api/src/index.ts', import.meta.url), 'utf8')
+    expect(source).toContain('isMpesaInbox')
+    expect(source).toContain('handleMpesaInbox')
+    expect(source).toContain('isMpesaInboxDlq')
+    expect(source).toContain('handleMpesaInboxDlq')
     expect(source).toContain('message.retry(')
-    // Inbox skeleton must not ack (would drop a payment). DLQ acks live in dlq.ts (B1.14).
+    // Ack lives in inbox-consumer.ts / dlq.ts after success, not in the dispatcher.
     expect(source).not.toContain('.ack(')
     expect(source).not.toContain('waitUntil')
-    expect(source).toContain('handleMpesaInboxDlq')
     expect(worker.queue).toBeTypeOf('function')
   })
 })
