@@ -126,21 +126,32 @@ export function assertQueueConfig(toml: string, policy: QueuePolicy): void {
 
   for (const header of CONSUMER_HEADERS) {
     const matches = blocks.filter((block) => block.header === header)
-    if (matches.length !== 1) {
-      throw new Error(`INV-03: expected one [[${header}]] for ${INBOX_QUEUE}`)
+    if (matches.length !== 2) {
+      throw new Error(`INV-03: expected inbox and DLQ consumers under [[${header}]]`)
     }
-    const values = matches[0]?.values
-    if (!values) {
-      throw new Error(`INV-03: missing [[${header}]]`)
+    const byQueue = new Map(matches.map((block) => [block.values.queue, block.values]))
+
+    const inbox = byQueue.get(INBOX_QUEUE)
+    if (!inbox) {
+      throw new Error(`INV-03: missing [[${header}]] for ${INBOX_QUEUE}`)
     }
-    if (values.queue !== INBOX_QUEUE) {
-      throw new Error(`INV-03: [[${header}]] queue must be ${INBOX_QUEUE}`)
+    if (inbox.max_retries !== '100') {
+      throw new Error(`INV-03: [[${header}]] ${INBOX_QUEUE} max_retries must be 100`)
     }
-    if (values.max_retries !== '100') {
-      throw new Error(`INV-03: [[${header}]] max_retries must be 100`)
+    if (inbox.dead_letter_queue !== DEAD_LETTER_QUEUE) {
+      throw new Error(`INV-03: [[${header}]] ${INBOX_QUEUE} dead_letter_queue must be ${DEAD_LETTER_QUEUE}`)
     }
-    if (values.dead_letter_queue !== DEAD_LETTER_QUEUE) {
-      throw new Error(`INV-03: [[${header}]] dead_letter_queue must be ${DEAD_LETTER_QUEUE}`)
+
+    const dlq = byQueue.get(DEAD_LETTER_QUEUE)
+    if (!dlq) {
+      throw new Error(`INV-03: missing [[${header}]] for ${DEAD_LETTER_QUEUE}`)
+    }
+    if (dlq.max_retries !== '100') {
+      throw new Error(`INV-03: [[${header}]] ${DEAD_LETTER_QUEUE} max_retries must be 100`)
+    }
+    // DLQ consumer writes to R2 and acks; a nested DLQ would invent a third queue.
+    if (dlq.dead_letter_queue !== undefined) {
+      throw new Error(`INV-03: [[${header}]] ${DEAD_LETTER_QUEUE} must not declare a nested dead_letter_queue`)
     }
   }
 

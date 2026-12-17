@@ -19,12 +19,13 @@ import {
   serverOnlyRoutes,
 } from '@swums/api-contract'
 import { callbackImplementations } from '../apps/api/src/modules/payments'
+import { deadLetterImplementations } from '../apps/api/src/routes/dead-letters'
 import { meImplementations } from '../apps/api/src/routes/me'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const landedImplementations = [...meImplementations, ...callbackImplementations]
+const landedImplementations = [...meImplementations, ...callbackImplementations, ...deadLetterImplementations]
 
 describe('health and OpenAPI', () => {
   it('serves health through the typed client', async () => {
@@ -60,12 +61,15 @@ describe('501 stubs for unimplemented routes', () => {
     const unimplemented = listUnimplementedRoutes(landedImplementations)
     expect(unimplemented.length).toBeGreaterThan(0)
     expect(unimplemented.every((route) => route.operationId && route.owner && route.path)).toBe(true)
-    // Health, B1.10 me routes, and B1.12 Daraja callbacks are implemented.
+    // Health, B1.10 me routes, B1.12 Daraja callbacks, and B1.14 dead letters are implemented.
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getHealth')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getAdminMe')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getReaderMe')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('postDarajaC2b')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('postDarajaStk')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listDeadLetters')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('replayDeadLetter')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('dismissDeadLetter')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
@@ -80,7 +84,6 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /admin/customers (B3.03)",
         "GET /admin/customers/{id} (B3.03)",
         "GET /admin/dashboard (B3.03)",
-        "GET /admin/dead-letters (B1.14)",
         "GET /admin/disconnections (B2.09)",
         "GET /admin/imports/accounts/template (B3.04)",
         "GET /admin/invoices (B2.06)",
@@ -120,8 +123,6 @@ describe('501 stubs for unimplemented routes', () => {
         "POST /admin/billing-runs/{id}/dispatch (B2.08)",
         "POST /admin/billing-runs/{id}/post (B2.06)",
         "POST /admin/customers/{id}/data-rights (B3.03)",
-        "POST /admin/dead-letters/dismiss (B1.14)",
-        "POST /admin/dead-letters/replay (B1.14)",
         "POST /admin/imports/accounts/confirm (B3.04)",
         "POST /admin/imports/accounts/preview (B3.04)",
         "POST /admin/invoices/{id}/no-late-fee (B2.09)",

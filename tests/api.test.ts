@@ -34,11 +34,13 @@ describe('api skeleton', () => {
     expect(read.status).toBe(200)
   })
 
-  it('does not acknowledge queue messages or call waitUntil', () => {
+  it('retries mpesa-inbox in the skeleton path and never uses waitUntil', () => {
     const source = readFileSync(new URL('../apps/api/src/index.ts', import.meta.url), 'utf8')
     expect(source).toContain('message.retry(')
+    // Inbox skeleton must not ack (would drop a payment). DLQ acks live in dlq.ts (B1.14).
     expect(source).not.toContain('.ack(')
     expect(source).not.toContain('waitUntil')
+    expect(source).toContain('handleMpesaInboxDlq')
     expect(worker.queue).toBeTypeOf('function')
   })
 })

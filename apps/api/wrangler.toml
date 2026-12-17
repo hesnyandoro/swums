@@ -27,6 +27,13 @@ max_batch_size = 10
 max_retries = 100
 dead_letter_queue = "mpesa-inbox-dlq"
 
+# B1.14: DLQ consumer writes dead-letter objects to R2 and acks (INV-03).
+# No nested dead_letter_queue — failed R2 writes retry on this queue.
+[[queues.consumers]]
+queue = "mpesa-inbox-dlq"
+max_batch_size = 10
+max_retries = 100
+
 [env.test]
 name = "swums-api-test"
 
@@ -47,6 +54,11 @@ queue = "mpesa-inbox"
 max_batch_size = 10
 max_retries = 100
 dead_letter_queue = "mpesa-inbox-dlq"
+
+[[env.test.queues.consumers]]
+queue = "mpesa-inbox-dlq"
+max_batch_size = 10
+max_retries = 100
 
 [env.production]
 name = "swums-api"
@@ -70,3 +82,8 @@ queue = "mpesa-inbox"
 max_batch_size = 10
 max_retries = 100
 dead_letter_queue = "mpesa-inbox-dlq"
+
+[[env.production.queues.consumers]]
+queue = "mpesa-inbox-dlq"
+max_batch_size = 10
+max_retries = 100
