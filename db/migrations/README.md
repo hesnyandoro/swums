@@ -7,7 +7,7 @@ Forward-only plain SQL. No ORM. The Worker does not run DDL. Do not edit a migra
 | Directory | Connection | Tracked | Purpose |
 | --- | --- | --- | --- |
 | `db/bootstrap/` | admin | no | Roles (`migrator`, `app_rw`, `backup_ro`), schema privileges, extensions. Idempotent; re-run after every restore. |
-| `db/migrations/` | `migrator` | yes | Schema A (and later Schema B). Applied once; history in `swums_meta.schema_migrations`. |
+| `db/migrations/` | `migrator` | yes | Schema A and Schema B. Applied once; history in `swums_meta.schema_migrations`. |
 | `db/grants/` | `migrator` | no | Complete `app_rw` table privileges. Re-applied every run. |
 | `db/supabase/` | admin | no | Supabase-only: revoke Data API roles. Only with `--target supabase`. |
 

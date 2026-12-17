@@ -14,6 +14,8 @@ describe('invariant traceability', () => {
     const catalog = parseCatalog(catalogText)
     expect(catalog.get('INV-02')?.status).toBe('implemented')
     expect(catalog.get('INV-03')?.status).toBe('implemented')
+    expect(catalog.get('INV-05')?.status).toBe('implemented')
+    expect(catalog.get('INV-06')?.status).toBe('implemented')
     expect(catalog.get('INV-09')?.status).toBe('implemented')
     expect(catalog.get('INV-10')?.status).toBe('implemented')
     expect(catalog.get('INV-01')?.status).toBe('pending')
@@ -41,6 +43,7 @@ describe('invariant traceability', () => {
       assertInvariantTraceability(catalog, [
         { path: 'tests/callbacks-inv02.test.ts', text: 'INV-02 R2-before-queue ordering' },
         { path: 'tests/queue-policy.test.ts', text: 'INV-03 queue config guard' },
+        { path: 'tests/schema-b.test.ts', text: 'INV-05 append-only INV-06 blocked types' },
         { path: 'tests/billing-tariff.test.ts', text: 'INV-09 golden water-charge table' },
         { path: 'tests/billing-catchup.test.ts', text: 'INV-10 golden catch-up cases' },
         { path: 'tests/extra.test.ts', text: `it('${unknown}', () => {})` },
