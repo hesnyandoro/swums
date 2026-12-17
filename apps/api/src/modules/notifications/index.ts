@@ -13,7 +13,41 @@ export {
   type SmsEnv,
   type SmsMode,
 } from './africastalking'
+export {
+  OK_AT_SEND_STATUS_CODES,
+  createConsoleAlertDispatcher,
+  isOkAtSendStatusCode,
+  maybeAlertAtDlrFailure,
+  maybeAlertAtSendStatus,
+  redactPhone,
+  type AlertDispatcher,
+  type AlertEvent,
+  type AtDlrFailureAlert,
+  type AtSendStatusAlert,
+} from './alerts'
 export { handleSmsOutbox, type SmsOutboxConsumerDeps } from './consumer'
+export {
+  createDeliveryReportImplementation,
+  deliveryReportImplementation,
+  dlrImplementations,
+  handleDeliveryReportRequest,
+  type DlrRouteDeps,
+} from './dlr-route'
+export {
+  DLR_STATUSES,
+  applyDeliveryReport,
+  normalizeDlrPayload,
+  type ApplyDlrDeps,
+  type ApplyDlrResult,
+  type DlrPayload,
+  type DlrStatus,
+} from './dlr'
+export {
+  countsAsDeliveryProof,
+  isBeforeProofCutoff,
+  proofCutoffExclusiveEnd,
+  type DeliveryProofInput,
+} from './proof'
 export { handleSmsOutboxDlq, smsDeadLetterR2Key } from './dlq'
 export {
   listNotifications,

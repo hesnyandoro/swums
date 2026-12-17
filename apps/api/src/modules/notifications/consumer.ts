@@ -14,6 +14,7 @@ import { createClock } from '../../clock'
 import type { SqlClient } from '../ledger/types'
 import { asSqlClient, connectAppRw } from '../payments/db'
 import { createAfricasTalkingSmsClient, type AfricasTalkingSmsClient } from './africastalking'
+import { createConsoleAlertDispatcher, type AlertDispatcher } from './alerts'
 import { dispatchNotification, type DispatchOutcome } from './outbox'
 import {
   isSmsOutbox,
@@ -26,6 +27,7 @@ export type SmsOutboxConsumerDeps = {
   withSql?: <T>(work: (client: SqlClient) => Promise<T>) => Promise<T>
   sms?: AfricasTalkingSmsClient
   clock?: { now(): Date; todayNairobi(): string }
+  alerts?: AlertDispatcher
 }
 
 async function defaultWithSql<T>(
@@ -62,6 +64,7 @@ export async function handleSmsOutbox(
       AS_OF: env.AS_OF,
     })
   const sms = deps.sms ?? createAfricasTalkingSmsClient(env)
+  const alerts = deps.alerts ?? createConsoleAlertDispatcher()
 
   for (const message of batch.messages) {
     try {
@@ -72,7 +75,7 @@ export async function handleSmsOutbox(
 
       const notificationId = message.body.notificationId
       const outcome: DispatchOutcome = await runSql((client) =>
-        dispatchNotification(client, notificationId, { clock, sms }),
+        dispatchNotification(client, notificationId, { clock, sms, alerts }),
       )
 
       if (

@@ -23,6 +23,7 @@ describe('invariant traceability', () => {
     expect(catalog.get('INV-09')?.status).toBe('implemented')
     expect(catalog.get('INV-10')?.status).toBe('implemented')
     expect(catalog.get('INV-13')?.status).toBe('implemented')
+    expect(catalog.get('INV-14')?.status).toBe('implemented')
     expect(catalog.get('INV-15')?.status).toBe('implemented')
     expect(catalog.get('INV-16')?.status).toBe('implemented')
     expect(catalog.get('INV-17')?.status).toBe('implemented')
@@ -59,6 +60,7 @@ describe('invariant traceability', () => {
         { path: 'tests/ledger-allocation.test.ts', text: 'INV-07 allocation FIFO' },
         { path: 'tests/corrections-b117.test.ts', text: 'INV-07 moves INV-08 waiver' },
         { path: 'tests/notifications-b202.test.ts', text: 'INV-15 outbox idempotency' },
+        { path: 'tests/dlr-inv14.test.ts', text: 'INV-14 delivered_at stamped by DLR handler' },
         { path: 'tests/auth-iat.test.ts', text: 'INV-16 pure iat check' },
         { path: 'tests/auth-principal.test.ts', text: 'INV-17 principals never cross' },
         { path: 'tests/auth-hooks-b205.test.ts', text: 'INV-16 / INV-17 end-to-end' },

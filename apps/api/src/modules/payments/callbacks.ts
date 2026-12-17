@@ -87,7 +87,7 @@ export const darajaStkImplementation = implement(darajaStkCallbackRoute, async (
   })
 })
 
-/** B1.12 route implementations registered on the Worker. Hooks and DLR stay 501. */
+/** B1.12 Daraja callback implementations. DLR is registered from notifications (B2.03). */
 export const callbackImplementations: readonly RouteImplementation[] = [
   darajaC2bImplementation,
   darajaStkImplementation,

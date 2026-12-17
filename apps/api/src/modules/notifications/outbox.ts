@@ -13,6 +13,7 @@ import {
   AfricasTalkingError,
   type AfricasTalkingSmsClient,
 } from './africastalking'
+import { maybeAlertAtSendStatus, type AlertDispatcher } from './alerts'
 import {
   SMS_DEFAULT_MAX_ATTEMPTS,
   SMS_SENDING_STALE_MS,
@@ -58,6 +59,8 @@ export type DispatchOutcome =
 export type DispatchDeps = {
   clock: Clock
   sms: AfricasTalkingSmsClient
+  /** Optional; §12 non-100/101/102 send status alerts (DB-independent). */
+  alerts?: AlertDispatcher
 }
 
 async function loadNotification(client: SqlClient, id: string): Promise<NotificationRow | null> {
@@ -281,6 +284,12 @@ export async function dispatchNotification(
       message: body,
       correlationId: claimed.id,
     })
+    // Spec §12: alert outside {100, 101, 102} even on an otherwise accepted send.
+    maybeAlertAtSendStatus(deps.alerts, result.statusCode, {
+      notificationId: claimed.id,
+      providerMessageId: result.providerMessageId,
+      status: result.status,
+    })
     await markSent(
       client,
       claimed.id,
@@ -305,6 +314,11 @@ export async function dispatchNotification(
             transient: true,
             cause: error,
           })
+
+    maybeAlertAtSendStatus(deps.alerts, atError.statusCode, {
+      notificationId: claimed.id,
+      status: atError.message,
+    })
 
     if (!atError.transient) {
       await markFailed(client, claimed.id, atError.message, atError.statusCode, now)

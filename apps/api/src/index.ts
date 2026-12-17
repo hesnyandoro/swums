@@ -32,7 +32,9 @@ import { authHookImplementations } from './modules/auth'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
 import {
   dispatchScheduledReminders,
+  dlrImplementations,
   enqueueSmsOutbox,
+  handleDeliveryReportRequest,
   handleSmsOutbox,
   handleSmsOutboxDlq,
   isSmsOutbox,
@@ -83,6 +85,10 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>()
   app.use('*', crossSiteWriteGuard)
+
+  // B2.03 / INV-14: accept AT form-urlencoded and JSON before the OpenAPI sub-app
+  // (dual content-type schemas cross-validate and reject JSON as missing form fields).
+  app.post('/cb/dlr/:token', (c) => handleDeliveryReportRequest(c))
 
   if (enableAuth) {
     const staffAuth = createStaffAuthMiddleware(services)
@@ -168,6 +174,7 @@ export function createApp(options: CreateAppOptions = {}) {
     createContractApp([
       ...meImplementations,
       ...callbackImplementations,
+      ...dlrImplementations,
       ...deadLetterImplementations,
       ...adminPaymentImplementations,
       ...adminCorrectionImplementations,
