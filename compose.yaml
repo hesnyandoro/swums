@@ -1,6 +1,7 @@
 # Local Postgres matching CI (.github/workflows/ci.yml). Trust auth with no password,
 # bound to localhost only, synthetic data only. `docker compose up -d`, then:
 #   DATABASE_URL=postgresql://swums@127.0.0.1:5432/swums pnpm db:migrate
+#   DATABASE_URL=postgresql://swums@127.0.0.1:5432/swums pnpm db:seed
 services:
   postgres:
     image: postgres:15.8

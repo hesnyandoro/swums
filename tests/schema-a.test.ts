@@ -29,13 +29,26 @@ const SCHEMA_A_TABLES = [
 
 const APP_RW_PRIVILEGES: Record<string, string> = {
   accounts: 'INSERT,SELECT,UPDATE',
+  allocations: 'INSERT,SELECT',
   audit_log: 'INSERT,SELECT',
+  billing_run_items: 'INSERT,SELECT,UPDATE',
+  billing_runs: 'INSERT,SELECT,UPDATE',
   billing_settings: 'INSERT,SELECT',
   customers: 'INSERT,SELECT,UPDATE',
+  heartbeat: 'INSERT,SELECT,UPDATE',
+  invoice_lines: 'INSERT,SELECT,UPDATE',
+  invoices: 'INSERT,SELECT,UPDATE',
+  late_fees: 'INSERT,SELECT,UPDATE',
+  ledger_entries: 'INSERT,SELECT',
   meter_assignments: 'INSERT,SELECT,UPDATE',
   meter_readings: 'INSERT,SELECT,UPDATE',
   meter_swaps: 'INSERT,SELECT,UPDATE',
   meters: 'INSERT,SELECT,UPDATE',
+  notes: 'INSERT,SELECT,UPDATE',
+  notifications: 'INSERT,SELECT,UPDATE',
+  payment_corrections: 'INSERT,SELECT',
+  payment_intents: 'INSERT,SELECT,UPDATE',
+  payments: 'INSERT,SELECT,UPDATE',
   properties: 'INSERT,SELECT,UPDATE',
   staff_users: 'INSERT,SELECT,UPDATE',
   tariff_slabs: 'DELETE,INSERT,SELECT,UPDATE',
@@ -136,8 +149,8 @@ describe.skipIf(!baseUrl)('migration runner on real Postgres', () => {
 
   it('applies a new migration exactly once', async () => {
     const root = scratchRoot()
-    writeFileSync(join(root, 'migrations', '0006_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
-    expect((await migrate(database, root, ['migrations'])).applied).toEqual(['migrations/0006_runner_probe.sql'])
+    writeFileSync(join(root, 'migrations', '0012_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
+    expect((await migrate(database, root, ['migrations'])).applied).toEqual(['migrations/0012_runner_probe.sql'])
     expect((await migrate(database, root, ['migrations'])).applied).toEqual([])
   })
 
@@ -149,15 +162,15 @@ describe.skipIf(!baseUrl)('migration runner on real Postgres', () => {
 
   it('rolls back a failing migration and records nothing for it', async () => {
     const root = scratchRoot()
-    writeFileSync(join(root, 'migrations', '0006_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
+    writeFileSync(join(root, 'migrations', '0012_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
     writeFileSync(
-      join(root, 'migrations', '0007_broken.sql'),
+      join(root, 'migrations', '0013_broken.sql'),
       'CREATE TABLE half_done (id integer);\nSELECT * FROM table_that_does_not_exist;\n',
     )
-    await expect(migrate(database, root, ['migrations'])).rejects.toThrow(/migrations\/0007_broken.sql/)
+    await expect(migrate(database, root, ['migrations'])).rejects.toThrow(/migrations\/0013_broken.sql/)
     const admin = await connect(database)
     try {
-      const history = await admin.query("SELECT 1 FROM swums_meta.schema_migrations WHERE name = '0007_broken.sql'")
+      const history = await admin.query("SELECT 1 FROM swums_meta.schema_migrations WHERE name = '0013_broken.sql'")
       expect(history.rowCount).toBe(0)
       const table = await admin.query("SELECT to_regclass('public.half_done') AS name")
       expect(table.rows[0]?.name).toBeNull()
@@ -199,7 +212,10 @@ describe.skipIf(!baseUrl)('schema A roles and constraints', () => {
 
   it('creates every schema A table, owned by migrator', async () => {
     const result = await admin.query<{ tablename: string; tableowner: string }>(
-      "SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+      `SELECT tablename, tableowner FROM pg_tables
+        WHERE schemaname = 'public' AND tablename = ANY($1::text[])
+        ORDER BY tablename`,
+      [SCHEMA_A_TABLES],
     )
     expect(result.rows.map((row) => row.tablename)).toEqual(SCHEMA_A_TABLES)
     expect(new Set(result.rows.map((row) => row.tableowner))).toEqual(new Set(['migrator']))

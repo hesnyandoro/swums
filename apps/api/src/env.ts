@@ -1,19 +1,25 @@
 /// <reference types="@cloudflare/workers-types" />
 
+import type { MpesaInboxMessage } from './modules/payments/inbox'
+
 /**
  * Bindings and non-secret vars. The names are the same in every environment.
  * wrangler.toml points them at different Hyperdrive configs, buckets, and queues.
- * Secrets (Daraja, SMS, hook signing keys, role passwords) are not vars.
+ * Daraja path tokens, SMS keys, hook signing keys, and role passwords are Worker
+ * secrets, not committed vars.
  */
 export interface Env {
-  /** Caching disabled. Balances, payments, invoices, and reads after writes. */
+  /**
+   * Caching disabled. Balances, payments, invoices, and reads after writes.
+   * Callback handlers (INV-02) must never read this binding on the request path.
+   */
   HYPERDRIVE: Hyperdrive
   /** Cached Hyperdrive config. Dashboards and reports only. */
   HYPERDRIVE_CACHED: Hyperdrive
   OBJECTS: R2Bucket
   /** Static site built from apps/web. API paths that are not files fall through. */
   ASSETS: Fetcher
-  MPESA_INBOX: Queue
+  MPESA_INBOX: Queue<MpesaInboxMessage>
   /** "local", "test", or "production". */
   ENVIRONMENT: string
   /** "true" or "false". Phase 1 keeps this "false" in every environment. */
@@ -32,4 +38,14 @@ export interface Env {
   CF_ACCESS_AUD: string
   /** Always "false" in Phase 1. A declaration the config guard enforces. */
   REAL_RESIDENT_DATA: string
+  /** Unguessable path token for POST /cb/daraja/c2b/{token}. Worker secret. */
+  DARAJA_C2B_CALLBACK_TOKEN: string
+  /** Unguessable path token for POST /cb/daraja/stk/{token}. Worker secret. */
+  DARAJA_STK_CALLBACK_TOKEN: string
+  /**
+   * Optional so local unit tests can omit Supabase. Never commit a real value.
+   * Prefer JWKS; this is the legacy HS256 secret when the project still uses it.
+   */
+  SUPABASE_URL?: string
+  SUPABASE_JWT_SECRET?: string
 }

@@ -13,7 +13,7 @@ Three environments never share data or secrets (spec §5.6, build plan Section 4
 | Auth | Fake `CustomerAuth`. Optional Supabase CLI stack for hook work | Cloudflare Access. No Supabase Auth. `CUSTOMER_AUTH_ADAPTER=fake` | Cloudflare Access. `CUSTOMER_AUTH_ADAPTER=supabase`. `RESIDENT_SIGNIN_ENABLED=false` until Phase 2 |
 | Resident data | Never | Never | Never in Phase 1. `REAL_RESIDENT_DATA=false` |
 
-`AS_OF_CLOCK_ENABLED` is `true` on local and test so a later test clock can run jobs on the 12th or the 16th. It is `false` on production. `pnpm check:queues` fails the build if that production value changes.
+`AS_OF_CLOCK_ENABLED` is `true` on local and test and `false` on production. `pnpm check:queues` fails the build if that production value changes. The runtime override from B1.05 is separate: `ALLOW_AS_OF_CLOCK` plus `AS_OF`, `CLOCK_AS_OF`, or `AS_OF_DATE`. Those keys are not in the committed config, and `pnpm check:clock` fails if any of them appear under `[env.production]`.
 
 Known differences to expect (spec §5.6): Supabase-only roles and extensions, the IPv6 direct host, and pause behaviour. Those are checked on production, not on Neon or Docker. Record `SHOW server_version` in the day-1 section below before changing the pinned image.
 
