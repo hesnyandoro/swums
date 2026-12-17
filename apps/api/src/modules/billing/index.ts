@@ -3,6 +3,7 @@
  * B1.06: tariff engine, half-up whole-shilling rounding (INV-09) — pure.
  * B1.07: round_date and 25th-to-25th catch-up slicing (INV-10) — pure.
  * B2.06: monthly billing run state machine, calculate, approve, post, dump-gate (INV-18).
+ * B2.08: invoice PDF (pdf-lib), signed link, Bill ready dispatch.
  * B2.09: late-fee engine, safe-to-run gates, job log, disconnection query (INV-11/12/20).
  */
 export const billingModuleId = 'billing' as const
@@ -73,6 +74,46 @@ export {
   type BillingRunItemDto,
   type BillingRunItemStatus,
 } from './run'
+export { dispatchBillingRun } from './dispatch'
+export {
+  DEFAULT_PAYBILL,
+  generateInvoicePdfBytes,
+  invoicePdfR2Key,
+  loadInvoicePdfData,
+  persistInvoicePdf,
+  sha256Hex,
+  type GenerateInvoicePdfInput,
+  type InvoicePdfData,
+} from './pdf'
+export {
+  buildPdfOutboxMessage,
+  enqueuePdfOutbox,
+  isPdfOutbox,
+  isPdfOutboxDlq,
+  isPdfOutboxMessage,
+  PDF_OUTBOX_QUEUE_NAME,
+  type PdfOutboxMessage,
+} from './pdf-queue'
+export {
+  handlePdfOutbox,
+  handlePdfOutboxDlq,
+  processInvoicePdfJob,
+  type ProcessInvoicePdfOutcome,
+} from './pdf-consumer'
+export {
+  DEFAULT_INVOICE_LINK_TTL_SECONDS,
+  resolveInvoiceLinkTtlSeconds,
+  signInvoiceLinkToken,
+  signedLinkUrl,
+  verifyInvoiceLinkToken,
+  type SignedLinkClaims,
+  type VerifySignedLinkResult,
+} from './signed-link'
+export {
+  renderSignedLinkBillPage,
+  renderSignedLinkExpiredPage,
+  renderSignedLinkInvalidPage,
+} from './signed-link-html'
 export {
   addCalendarDays,
   dateInSameMonth,

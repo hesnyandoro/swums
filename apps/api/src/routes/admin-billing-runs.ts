@@ -1,6 +1,6 @@
 /**
- * B2.06 admin billing-run routes: create, calculate, approve, post, cancel,
- * list items, and admin invoice read. Dispatch stays B2.08 (501).
+ * B2.06 / B2.08 admin billing-run routes: create, calculate, approve, post,
+ * dispatch (PDF + Bill ready), cancel, list items, and admin invoice read.
  */
 
 import {
@@ -8,6 +8,7 @@ import {
   calculateBillingRunRoute,
   cancelBillingRunRoute,
   createBillingRunRoute,
+  dispatchBillingRunRoute,
   errorEnvelope,
   getAdminInvoiceRoute,
   getBillingRunRoute,
@@ -29,6 +30,7 @@ import {
   calculateBillingRun,
   cancelBillingRun,
   createBillingRun,
+  dispatchBillingRun,
   getAdminInvoice,
   getBillingRun,
   listAdminInvoices,
@@ -221,6 +223,34 @@ const postHandler = async (c: Context) => {
   }
 }
 
+const dispatchHandler = async (c: Context) => {
+  const { id } = c.req.valid('param' as never) as { id: string }
+  const principal = staffOf(c)
+  const env = envOf(c)
+  if (!env.PDF_OUTBOX) {
+    return c.json(
+      errorEnvelope('SERVICE_UNAVAILABLE', 'PDF_OUTBOX queue binding is unavailable'),
+      503,
+    )
+  }
+  try {
+    const run = await withSql(env, (client) =>
+      withBillingTransaction(client, () =>
+        dispatchBillingRun(client, {
+          runId: id,
+          actorEmail: principal.email,
+          pdfQueue: env.PDF_OUTBOX,
+          requestId: requestIdOf(c),
+        }),
+      ),
+    )
+    return c.json(run, 202)
+  } catch (error) {
+    const res = errorResponse(error)
+    return c.json(res.body, res.status as 400)
+  }
+}
+
 const cancelHandler = async (c: Context) => {
   const { id } = c.req.valid('param' as never) as { id: string }
   const body = c.req.valid('json' as never) as { reason: string }
@@ -285,6 +315,7 @@ export const adminBillingRunImplementations: RouteImplementation[] = [
   implement(calculateBillingRunRoute, calculateHandler as never),
   implement(approveBillingRunRoute, approveHandler as never),
   implement(postBillingRunRoute, postHandler as never),
+  implement(dispatchBillingRunRoute, dispatchHandler as never),
   implement(cancelBillingRunRoute, cancelHandler as never),
   implement(listAdminInvoicesRoute, listInvoicesHandler as never),
   implement(getAdminInvoiceRoute, getInvoiceHandler as never),

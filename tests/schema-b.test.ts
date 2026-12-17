@@ -306,6 +306,20 @@ describe.skipIf(!baseUrl)('INV-05 append-only ledger, allocations, posted invoic
 
     // Admin opt-out of late fee remains allowed on a posted invoice.
     await app.query('UPDATE invoices SET no_late_fee = true WHERE id = $1', [invoiceId])
+
+    // B2.08: pdf_r2_key / pdf_sha256 may be filled once after POSTED; money fields stay locked.
+    await app.query(
+      `UPDATE invoices SET pdf_r2_key = 'invoices/2027-01/INV-SYN-0001.pdf', pdf_sha256 = $2 WHERE id = $1`,
+      [invoiceId, 'a'.repeat(64)],
+    )
+    expect(
+      await pgCode(
+        app.query(
+          `UPDATE invoices SET pdf_r2_key = 'invoices/2027-01/other.pdf', pdf_sha256 = $2 WHERE id = $1`,
+          [invoiceId, 'b'.repeat(64)],
+        ),
+      ),
+    ).toBe('23514')
   })
 
   it('INV-05 enforces allocation reversal shape and unique reverses_allocation_id', async () => {

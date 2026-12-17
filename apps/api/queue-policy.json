@@ -13,7 +13,13 @@
     "sms-outbox-test",
     "sms-outbox-test-dlq",
     "sms-outbox",
-    "sms-outbox-dlq"
+    "sms-outbox-dlq",
+    "pdf-outbox-local",
+    "pdf-outbox-local-dlq",
+    "pdf-outbox-test",
+    "pdf-outbox-test-dlq",
+    "pdf-outbox",
+    "pdf-outbox-dlq"
   ],
   "queues": [
     { "name": "mpesa-inbox-local", "messageRetentionSeconds": 1209600, "role": "local inbox (wrangler dev only)" },
@@ -27,7 +33,13 @@
     { "name": "sms-outbox-test", "messageRetentionSeconds": 1209600, "role": "test SMS outbox" },
     { "name": "sms-outbox-test-dlq", "messageRetentionSeconds": 1209600, "role": "test SMS dead letter" },
     { "name": "sms-outbox", "messageRetentionSeconds": 1209600, "role": "production SMS outbox" },
-    { "name": "sms-outbox-dlq", "messageRetentionSeconds": 1209600, "role": "production SMS dead letter" }
+    { "name": "sms-outbox-dlq", "messageRetentionSeconds": 1209600, "role": "production SMS dead letter" },
+    { "name": "pdf-outbox-local", "messageRetentionSeconds": 1209600, "role": "local PDF outbox (wrangler dev only)" },
+    { "name": "pdf-outbox-local-dlq", "messageRetentionSeconds": 1209600, "role": "local PDF dead letter (wrangler dev only)" },
+    { "name": "pdf-outbox-test", "messageRetentionSeconds": 1209600, "role": "test PDF outbox" },
+    { "name": "pdf-outbox-test-dlq", "messageRetentionSeconds": 1209600, "role": "test PDF dead letter" },
+    { "name": "pdf-outbox", "messageRetentionSeconds": 1209600, "role": "production PDF outbox" },
+    { "name": "pdf-outbox-dlq", "messageRetentionSeconds": 1209600, "role": "production PDF dead letter" }
   ],
   "environments": {
     "local": {
@@ -37,6 +49,9 @@
       "smsOutbox": "sms-outbox-local",
       "smsDeadLetterQueue": "sms-outbox-local-dlq",
       "smsProducerBinding": "SMS_OUTBOX",
+      "pdfOutbox": "pdf-outbox-local",
+      "pdfDeadLetterQueue": "pdf-outbox-local-dlq",
+      "pdfProducerBinding": "PDF_OUTBOX",
       "maxRetries": 100,
       "messageRetentionSeconds": 1209600
     },
@@ -47,6 +62,9 @@
       "smsOutbox": "sms-outbox-test",
       "smsDeadLetterQueue": "sms-outbox-test-dlq",
       "smsProducerBinding": "SMS_OUTBOX",
+      "pdfOutbox": "pdf-outbox-test",
+      "pdfDeadLetterQueue": "pdf-outbox-test-dlq",
+      "pdfProducerBinding": "PDF_OUTBOX",
       "maxRetries": 100,
       "messageRetentionSeconds": 1209600
     },
@@ -57,6 +75,9 @@
       "smsOutbox": "sms-outbox",
       "smsDeadLetterQueue": "sms-outbox-dlq",
       "smsProducerBinding": "SMS_OUTBOX",
+      "pdfOutbox": "pdf-outbox",
+      "pdfDeadLetterQueue": "pdf-outbox-dlq",
+      "pdfProducerBinding": "PDF_OUTBOX",
       "maxRetries": 100,
       "messageRetentionSeconds": 1209600
     }
@@ -73,6 +94,13 @@
     "producerBinding": "SMS_OUTBOX",
     "maxRetries": 100,
     "deadLetterQueue": "sms-outbox-dlq",
+    "messageRetentionSeconds": 1209600
+  },
+  "pdfOutbox": {
+    "name": "pdf-outbox",
+    "producerBinding": "PDF_OUTBOX",
+    "maxRetries": 100,
+    "deadLetterQueue": "pdf-outbox-dlq",
     "messageRetentionSeconds": 1209600
   },
   "deadLetter": {

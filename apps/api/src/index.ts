@@ -20,9 +20,13 @@ import { crossSiteWriteGuard } from './guards/cross-site-write'
 import { createClock } from './clock'
 import {
   ensureDraftBillingRunForClosingPeriod,
+  handlePdfOutbox,
+  handlePdfOutboxDlq,
+  isPdfOutbox,
+  isPdfOutboxDlq,
   runLateFeeJobIfDue,
+  type PdfOutboxMessage,
 } from './modules/billing'
-import { createConsoleAlertDispatcher } from './modules/notifications'
 import {
   callbackImplementations,
   createDarajaStkClient,
@@ -36,6 +40,7 @@ import {
 import { authHookImplementations } from './modules/auth'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
 import {
+  createConsoleAlertDispatcher,
   dispatchScheduledReminders,
   dlrImplementations,
   enqueueSmsOutbox,
@@ -56,6 +61,7 @@ import { adminStatementImplementations } from './routes/admin-statements'
 import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
 import { readingsImplementations } from './routes/readings'
+import { signedLinkImplementations } from './routes/signed-link'
 import { stkPushImplementations } from './routes/stk-push'
 
 export type { Env }
@@ -242,6 +248,8 @@ export function createApp(options: CreateAppOptions = {}) {
       ...readingsImplementations,
       // B2.05: Supabase Auth hooks (Send SMS, Before User Created, Custom Access Token).
       ...authHookImplementations,
+      // B2.08: signed bill link (HTML + balance + PDF).
+      ...signedLinkImplementations,
     ]),
   )
   return app
@@ -385,6 +393,8 @@ export default {
    * - mpesa-inbox (B1.13 / INV-01, INV-03): atomic ingest + retry delays
    * - sms-outbox-dlq (B2.02): write R2 dead-letter, never Postgres
    * - sms-outbox (B2.02 / INV-15): claim Notification + Africa's Talking send
+   * - pdf-outbox-dlq (B2.08): write R2 dead-letter, never Postgres
+   * - pdf-outbox (B2.08): invoice PDF + Bill ready signed link
    * Unknown queues keep the safe skeleton (retry, never ack-drop).
    */
   async queue(batch: MessageBatch, env: Env): Promise<void> {
@@ -419,6 +429,16 @@ export default {
 
     if (isSmsOutbox(batch.queue)) {
       await handleSmsOutbox(batch as MessageBatch<SmsOutboxMessage>, env)
+      return
+    }
+
+    if (isPdfOutboxDlq(batch.queue)) {
+      await handlePdfOutboxDlq(batch as MessageBatch<PdfOutboxMessage>, env)
+      return
+    }
+
+    if (isPdfOutbox(batch.queue)) {
+      await handlePdfOutbox(batch as MessageBatch<PdfOutboxMessage>, env)
       return
     }
 
