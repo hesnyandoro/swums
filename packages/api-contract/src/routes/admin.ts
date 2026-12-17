@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import {
   BillingPeriodSchema,
+  BooleanQuerySchema,
   DateRangeQuerySchema,
   DateSchema,
   PageQuerySchema,
@@ -484,7 +485,7 @@ export const listAdminReadingsRoute = createRoute({
     query: PageQuerySchema.extend({
       status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'REREAD_REQUESTED', 'SUPERSEDED']).optional(),
       round_date: DateSchema.optional(),
-      flagged: z.coerce.boolean().optional(),
+      flagged: BooleanQuerySchema.optional(),
     }),
   },
   responses: responses(
@@ -883,7 +884,7 @@ export const listPaymentsRoute = createRoute({
   request: {
     query: PageQuerySchema.merge(DateRangeQuerySchema).extend({
       status: z.enum(['UNMATCHED', 'CONFIRMED', 'REVERSED']).optional(),
-      dismissed: z.coerce.boolean().optional().openapi({ description: 'Unmatched queue Dismissed filter.' }),
+      dismissed: BooleanQuerySchema.optional().openapi({ description: 'Unmatched queue Dismissed filter.' }),
       method: z.enum(['PAYBILL', 'TILL', 'STK_PUSH', 'CASH', 'BANK']).optional(),
     }),
   },
@@ -950,6 +951,7 @@ export const dismissPaymentRoute = createRoute({
       }),
     },
     notFound,
+    conflict('Already dismissed, or not UNMATCHED.'),
     staffErrors,
   ),
 })
@@ -992,6 +994,7 @@ export const createManualPaymentRoute = createRoute({
       }),
     },
     notFound,
+    conflict('transaction_ref already used by a different payment.'),
     staffErrors,
   ),
 })
@@ -1236,7 +1239,7 @@ export const listDeadLettersRoute = createRoute({
   request: {
     query: PageQuerySchema.extend({
       queue: z.string().optional(),
-      open_only: z.coerce.boolean().optional(),
+      open_only: BooleanQuerySchema.optional(),
     }),
   },
   responses: responses(

@@ -60,6 +60,20 @@ export const GeoPointSchema = z
 export const ReasonSchema = z.string().trim().min(3).max(500)
 
 /**
+ * Query-string boolean. `z.coerce.boolean()` treats the string "false" as true
+ * (Boolean("false") === true), so admin filters must parse true/false explicitly.
+ */
+export const BooleanQuerySchema = z
+  .union([
+    z.boolean(),
+    z.literal('true').transform(() => true),
+    z.literal('false').transform(() => false),
+    z.literal('1').transform(() => true),
+    z.literal('0').transform(() => false),
+  ])
+  .openapi({ type: 'boolean' })
+
+/**
  * Cursor pagination. `limit` defaults to 50 server-side; `cursor` is opaque
  * and comes from the previous page's `next_cursor`.
  */
