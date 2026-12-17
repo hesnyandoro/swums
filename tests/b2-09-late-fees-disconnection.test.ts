@@ -161,6 +161,7 @@ function testEnv(database: string, objects: R2Bucket, asOf: string): Env {
     ASSETS: { fetch: vi.fn() } as unknown as Fetcher,
     MPESA_INBOX: { send: vi.fn() } as unknown as Env['MPESA_INBOX'],
     SMS_OUTBOX: { send: vi.fn(async () => undefined) } as unknown as Env['SMS_OUTBOX'],
+    PDF_OUTBOX: { send: vi.fn() } as unknown as Env['PDF_OUTBOX'],
     ENVIRONMENT: 'test',
     RESIDENT_SIGNIN_ENABLED: 'false',
     AS_OF_CLOCK_ENABLED: 'true',
