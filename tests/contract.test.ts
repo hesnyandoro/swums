@@ -20,6 +20,7 @@ import {
 } from '@swums/api-contract'
 import { callbackImplementations } from '../apps/api/src/modules/payments'
 import { adminCorrectionImplementations } from '../apps/api/src/routes/admin-corrections'
+import { adminNotificationImplementations } from '../apps/api/src/routes/admin-notifications'
 import { adminPaymentImplementations } from '../apps/api/src/routes/admin-payments'
 import { deadLetterImplementations } from '../apps/api/src/routes/dead-letters'
 import { meImplementations } from '../apps/api/src/routes/me'
@@ -35,6 +36,7 @@ const landedImplementations = [
   ...deadLetterImplementations,
   ...adminPaymentImplementations,
   ...adminCorrectionImplementations,
+  ...adminNotificationImplementations,
   ...stkPushImplementations,
   ...readingsImplementations,
 ]
@@ -74,7 +76,7 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.length).toBeGreaterThan(0)
     expect(unimplemented.every((route) => route.operationId && route.owner && route.path)).toBe(true)
     // Health, B1.10 me, B1.12 callbacks, B1.14 dead letters, B1.15 payments ops,
-    // and B1.17 corrections are implemented.
+    // B1.17 corrections, B2.01 readings, and B2.02 notifications are implemented.
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getHealth')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getAdminMe')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getReaderMe')
@@ -101,6 +103,8 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('reviewReading')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('createAdminReading')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('importReadings')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listNotifications')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createManualNotices')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
@@ -121,7 +125,6 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /admin/invoices/{id} (B2.06)",
         "GET /admin/late-fees (B2.09)",
         "GET /admin/meters (B3.03)",
-        "GET /admin/notifications (B2.02)",
         "GET /admin/reports/{report} (B3.02)",
         "GET /admin/reports/{report}/csv (B3.02)",
         "GET /admin/statements/{id}/reconciliation (B2.04)",
@@ -151,7 +154,6 @@ describe('501 stubs for unimplemented routes', () => {
         "POST /admin/imports/accounts/preview (B3.04)",
         "POST /admin/invoices/{id}/no-late-fee (B2.09)",
         "POST /admin/late-fee-job/run (B2.09)",
-        "POST /admin/notifications/manual (B2.02)",
         "POST /admin/statements/import (B2.04)",
         "POST /admin/tariffs/{id}/publish (B3.03)",
         "POST /cb/dlr/{token} (B2.03)",

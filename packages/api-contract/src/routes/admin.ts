@@ -1363,6 +1363,11 @@ export const createManualNoticesRoute = createRoute({
           kind: ManualNoticeKindSchema,
           period: BillingPeriodSchema,
           note: z.string().max(500).optional(),
+          /**
+           * Optional. Must not be before server "now" (INV-14: cannot back-date).
+           * Stored recorded_at is always the server clock; a past value is rejected.
+           */
+          recorded_at: TimestampSchema.optional(),
         })
         .openapi('ManualNoticesBody'),
       { account_ids: [ids.account], kind: 'BILL', period: '2026-12' },
@@ -1391,6 +1396,8 @@ export const createManualNoticesRoute = createRoute({
         },
       ),
     },
+    notFound,
+    conflict('MANUAL notice already exists for this account, period, and kind.'),
     staffErrors,
   ),
 })

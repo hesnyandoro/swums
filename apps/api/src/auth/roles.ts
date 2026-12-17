@@ -24,6 +24,8 @@ export type Permission =
   | 'late_fee:force'
   | 'dead_letters:manage'
   | 'data_rights:run'
+  | 'notifications:read'
+  | 'notifications:manual'
 
 const ALL_PERMISSIONS: readonly Permission[] = [
   'staff:me',
@@ -42,6 +44,8 @@ const ALL_PERMISSIONS: readonly Permission[] = [
   'late_fee:force',
   'dead_letters:manage',
   'data_rights:run',
+  'notifications:read',
+  'notifications:manual',
 ]
 
 function setOf(...permissions: Permission[]): ReadonlySet<Permission> {
@@ -64,8 +68,17 @@ export const ROLE_PERMISSIONS: Record<StaffRole, ReadonlySet<Permission>> = {
     'payments:assign',
     'readings:review',
     'reports:read',
+    'notifications:read',
+    'notifications:manual',
   ),
-  SUPPORT: setOf('staff:me', 'customers:read', 'payments:read', 'payments:assign', 'reports:read'),
+  SUPPORT: setOf(
+    'staff:me',
+    'customers:read',
+    'payments:read',
+    'payments:assign',
+    'reports:read',
+    'notifications:read',
+  ),
   MANAGER: setOf(
     'staff:me',
     'customers:read',
@@ -74,6 +87,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, ReadonlySet<Permission>> = {
     'reports:read',
     'approvals:decide',
     'settings:write',
+    'notifications:read',
   ),
   // Reader is Access-authenticated but only for /read/api/* (spec §8.1, §9.1).
   READER: setOf('reader:sync'),

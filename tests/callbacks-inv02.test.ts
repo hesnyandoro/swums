@@ -89,6 +89,7 @@ function freshEnv(options?: { r2ShouldFail?: boolean; queueShouldFail?: boolean 
       OBJECTS: objects as unknown as R2Bucket,
       ASSETS: { fetch: async () => new Response(null, { status: 404 }) } as unknown as Env['ASSETS'],
       MPESA_INBOX: queue as unknown as Queue<MpesaInboxMessage>,
+      SMS_OUTBOX: { send: async () => undefined } as unknown as Env['SMS_OUTBOX'],
       ENVIRONMENT: 'test',
       RESIDENT_SIGNIN_ENABLED: 'false',
       AS_OF_CLOCK_ENABLED: 'true',

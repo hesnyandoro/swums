@@ -3410,6 +3410,9 @@
           "note": {
             "type": "string",
             "maxLength": 500
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp"
           }
         },
         "required": [
@@ -11758,6 +11761,26 @@
           },
           "403": {
             "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MANUAL notice already exists for this account, period, and kind.",
             "content": {
               "application/json": {
                 "schema": {
