@@ -77,4 +77,19 @@ export interface Env {
   /** Test-only as-of override (refused in production by createClock + check:clock). */
   ALLOW_AS_OF_CLOCK?: string
   AS_OF?: string
+  /**
+   * KV namespace for OTP / STK / signed-link rate-limit counters (B2.05).
+   * Optional in unit tests that inject MemoryKv; production binds RATE_LIMIT_KV.
+   */
+  RATE_LIMIT_KV?: KVNamespace
+  /** Supabase Send SMS Hook signing secret (`v1,whsec_…`). Worker secret. */
+  SEND_SMS_HOOK_SECRET?: string
+  /** Supabase Before User Created Hook signing secret. Worker secret. */
+  BEFORE_USER_CREATED_HOOK_SECRET?: string
+  /** Supabase Custom Access Token Hook signing secret. Worker secret. */
+  CUSTOM_ACCESS_TOKEN_HOOK_SECRET?: string
+  /** Africa's Talking credentials when SMS_MODE is not mock. Worker secrets. */
+  AFRICAS_TALKING_API_KEY?: string
+  AFRICAS_TALKING_USERNAME?: string
+  AFRICAS_TALKING_FROM?: string
 }

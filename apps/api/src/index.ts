@@ -28,6 +28,7 @@ import {
   runStkQueryJob,
   type MpesaInboxMessage,
 } from './modules/payments'
+import { authHookImplementations } from './modules/auth'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
 import {
   dlrImplementations,
@@ -43,6 +44,7 @@ import {
 import { adminCorrectionImplementations } from './routes/admin-corrections'
 import { adminNotificationImplementations } from './routes/admin-notifications'
 import { adminPaymentImplementations } from './routes/admin-payments'
+import { adminStatementImplementations } from './routes/admin-statements'
 import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
 import { readingsImplementations } from './routes/readings'
@@ -55,6 +57,7 @@ export {
   adminPaymentImplementations,
   adminCorrectionImplementations,
   adminNotificationImplementations,
+  adminStatementImplementations,
   readingsImplementations,
   stkPushImplementations,
 }
@@ -118,6 +121,28 @@ export function createApp(options: CreateAppOptions = {}) {
         await next()
       }),
     )
+    // B2.04: statement import needs payments:write; list/reconciliation need payments:read.
+    app.use('/admin/statements/import', requirePermission('payments:write'))
+    app.use(
+      '/admin/statements',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        if (c.req.method === 'POST') {
+          await next()
+          return
+        }
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, 'payments:read')) {
+          return new Response(
+            JSON.stringify({
+              error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' },
+            }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
+    app.use('/admin/statements/*', requirePermission('payments:read'))
     // B2.01: clerk/admin reading review and entry.
     app.use('/admin/readings', requirePermission('readings:review'))
     app.use('/admin/readings/*', requirePermission('readings:review'))
@@ -153,8 +178,11 @@ export function createApp(options: CreateAppOptions = {}) {
       ...adminPaymentImplementations,
       ...adminCorrectionImplementations,
       ...adminNotificationImplementations,
+      ...adminStatementImplementations,
       ...stkPushImplementations,
       ...readingsImplementations,
+      // B2.05: Supabase Auth hooks (Send SMS, Before User Created, Custom Access Token).
+      ...authHookImplementations,
     ]),
   )
   return app

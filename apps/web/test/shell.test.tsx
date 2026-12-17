@@ -32,29 +32,35 @@ function renderEntry(routes: Parameters<typeof createMemoryRouter>[0], path: str
 describe('route shells', () => {
   it('renders the portal, staff, and reader placeholders on their own routes', async () => {
     const { unmount } = renderEntry(portalRoutes, '/')
-    expect(screen.getByRole('heading', { name: 'SWUMS' })).toBeInTheDocument()
-    expect(screen.getByText(/Online only/)).toBeInTheDocument()
-    expect(screen.getByTestId('sample-amount')).toHaveTextContent('KSh 3,370')
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('API ok'))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByText('Pay your water bill')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Send code/ })).toBeInTheDocument()
     unmount()
 
     renderEntry(adminRoutes, '/admin', '/admin')
-    expect(screen.getByRole('heading', { name: 'SWUMS staff' })).toBeInTheDocument()
-    expect(screen.getByText(/Staff console/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'SWUMS Admin' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Billing run' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('H12')).toBeInTheDocument())
+    expect(screen.getAllByText('KSh 3,370').length).toBeGreaterThan(0)
 
     cleanup()
     renderEntry(readRoutes, '/read', '/read')
-    expect(await screen.findByRole('heading', { name: 'SWUMS reader' })).toBeInTheDocument()
-    expect(await screen.findByText(/Chrome on Android/)).toBeInTheDocument()
+    // The loading shell renders the same heading, then replaces that node.
+    // Wait until the unsupported-browser copy and the heading are on screen together.
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'SWUMS reader' })).toBeInTheDocument()
+      expect(screen.getByText(/Chrome on Android/)).toBeInTheDocument()
+    })
   })
 
   it('switches the portal shell between en-KE and sw-KE', async () => {
     renderEntry(portalRoutes, '/')
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     await waitFor(() => expect(document.documentElement.lang).toBe('en-KE'))
     fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'sw-KE' } })
     expect(document.documentElement.lang).toBe('sw-KE')
-    expect(screen.getByText(/Mtandaoni pekee/)).toBeInTheDocument()
-    expect(screen.getByTestId('sample-amount')).toHaveTextContent('KSh 3,370')
+    expect(screen.getByRole('heading', { name: 'Ingia' })).toBeInTheDocument()
+    expect(screen.getByText('Lipa bili yako ya maji')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Lugha' })).toBeInTheDocument()
   })
 })

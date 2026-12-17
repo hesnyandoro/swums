@@ -107,8 +107,11 @@ export const sendSmsHookRoute = createRoute({
         description: 'Unknown phone or bad payload.',
         content: { 'application/json': { schema: HookErrorSchema } },
       },
-      429: error('RATE_LIMITED.'),
-      503: error('SERVICE_UNAVAILABLE: Africa\'s Talking failed; Retry-After set.'),
+      401: error('UNAUTHENTICATED: invalid Standard Webhooks signature.'),
+      429: error('RATE_LIMITED: OTP per-phone / per-IP ceiling; Retry-After set.'),
+      503: error(
+        "SIGNIN_DISABLED when RESIDENT_SIGNIN_ENABLED is off; SERVICE_UNAVAILABLE when Africa's Talking fails (Retry-After set).",
+      ),
     },
     { 501: error('NOT_IMPLEMENTED.') },
   ),
@@ -139,6 +142,109 @@ export const beforeUserCreatedHookRoute = createRoute({
           },
         },
       },
+      401: error('UNAUTHENTICATED: invalid Standard Webhooks signature.'),
+      503: error('SIGNIN_DISABLED: RESIDENT_SIGNIN_ENABLED is off.'),
+    },
+    { 501: error('NOT_IMPLEMENTED.') },
+  ),
+})
+
+/**
+ * Supabase Custom Access Token Hook payload (spec §9.1 / D7).
+ * SWUMS adds customer_id, account_ids and swums_role=RESIDENT under app_metadata.
+ * Portal middleware still resolves customer_id from CustomerIdentity (never trusts the token alone).
+ */
+export const CustomAccessTokenBodySchema = z
+  .object({
+    user_id: UuidSchema,
+    claims: z
+      .object({
+        aud: z.string(),
+        exp: z.number().int(),
+        iat: z.number().int(),
+        sub: UuidSchema,
+        email: z.string().optional(),
+        phone: z.string().optional(),
+        app_metadata: z.record(z.string(), z.unknown()).optional(),
+        user_metadata: z.record(z.string(), z.unknown()).optional(),
+        role: z.string(),
+        aal: z.string().optional(),
+        amr: z.array(z.unknown()).optional(),
+        session_id: z.string().optional(),
+        is_anonymous: z.boolean().optional(),
+      })
+      .passthrough(),
+    authentication_method: z.string(),
+  })
+  .openapi('CustomAccessTokenBody')
+
+export const CustomAccessTokenResponseSchema = z
+  .object({
+    claims: z.record(z.string(), z.unknown()),
+  })
+  .openapi('CustomAccessTokenResponse')
+
+const customAccessTokenExample = {
+  user_id: ids.supabaseUser,
+  claims: {
+    aud: 'authenticated',
+    exp: 1_800_000_000,
+    iat: 1_799_996_400,
+    sub: ids.supabaseUser,
+    email: '',
+    phone: '+254700000001',
+    app_metadata: { provider: 'phone', providers: ['phone'] },
+    user_metadata: {},
+    role: 'authenticated',
+    aal: 'aal1',
+    amr: [{ method: 'otp', timestamp: 1_799_996_400 }],
+    session_id: '4b938a09-5372-4177-a314-cfa292099ea2',
+    is_anonymous: false,
+  },
+  authentication_method: 'otp',
+}
+
+export const customAccessTokenHookRoute = createRoute({
+  method: 'post',
+  path: '/hooks/custom-access-token',
+  operationId: 'customAccessTokenHook',
+  summary:
+    'Enrich the resident access token with customer_id, account_ids (D7) and swums_role RESIDENT (spec §9.1).',
+  tags,
+  'x-swums-owner': 'B2.05',
+  security: security.supabaseHook,
+  request: { body: jsonBody(CustomAccessTokenBodySchema, customAccessTokenExample) },
+  responses: responses(
+    {
+      200: {
+        description: 'Updated claims for Supabase Auth to mint.',
+        content: {
+          'application/json': {
+            schema: CustomAccessTokenResponseSchema,
+            example: {
+              claims: {
+                ...customAccessTokenExample.claims,
+                app_metadata: {
+                  provider: 'phone',
+                  providers: ['phone'],
+                  swums_role: 'RESIDENT',
+                  customer_id: ids.customer,
+                  account_ids: [ids.account],
+                },
+              },
+            },
+          },
+        },
+      },
+      400: {
+        description: 'Bad payload.',
+        content: { 'application/json': { schema: HookErrorSchema } },
+      },
+      401: error('UNAUTHENTICATED: invalid Standard Webhooks signature.'),
+      403: {
+        description: 'Resident sign-in disabled or phone not allowed.',
+        content: { 'application/json': { schema: HookErrorSchema } },
+      },
     },
     { 501: error('NOT_IMPLEMENTED.') },
   ),
@@ -147,4 +253,8 @@ export const beforeUserCreatedHookRoute = createRoute({
 /** Kept so OpenAPI documents the phone format used by both hooks. */
 export const HookPhoneRef = PhoneSchema
 
-export const hooksRoutes = [sendSmsHookRoute, beforeUserCreatedHookRoute] as const
+export const hooksRoutes = [
+  sendSmsHookRoute,
+  beforeUserCreatedHookRoute,
+  customAccessTokenHookRoute,
+] as const
