@@ -8,6 +8,8 @@ Traceability catalog for the consolidated build plan, Section 6. CI checks that 
 
 `INV-10` is implemented by B1.07 in `apps/api/src/modules/billing/catchup.ts` and tagged in `tests/billing-catchup.test.ts`: `round_date` (the 25th for readings on the 22nd–28th, otherwise the admin-assigned 25th), 25th-to-25th slicing with the first period starting at T, day counts (including short and leap February), and golden catch-up cases 1–5 from reading dates to billed totals (6,740 not 7,170; 4,748 not 5,042; 4,970; 10,110; 1,200).
 
+`INV-02` is implemented by B1.12 in `apps/api/src/modules/payments/` and tagged in `tests/callbacks-inv02.test.ts`: constant-time path-token checks, raw body to R2 then `mpesa-inbox` (both awaited; R2 failure skips enqueue), queue payload references the R2 key, Daraja success with a throwing Hyperdrive binding and no Postgres on the request path, and no `ctx.waitUntil`.
+
 `INV-05` and `INV-06` are implemented by B1.08 in `db/migrations/` (Schema B) and tagged in `tests/schema-b.test.ts`: `app_rw` has INSERT/SELECT only on ledger, allocations and payment corrections; append-only triggers block UPDATE/DELETE; posted invoices and lines are immutable by trigger; `InvoiceLine.amount_kes` is `NUMERIC(14,3)` so §11 water/rounding lines store exactly; ADJUSTMENT, DEPOSIT_OFFSET and REFUND ledger inserts fail; deposit stays 0.
 
 Every other invariant is pending its owning item.
@@ -15,7 +17,7 @@ Every other invariant is pending its owning item.
 | ID | Status | Owning item | Invariant |
 | --- | --- | --- | --- |
 | INV-01 | pending | B1.13 | Atomic ingestion: one transaction locks the account, inserts Payment, posts the ledger entry, allocates, and writes the receipt row; SMS is enqueued only after commit. |
-| INV-02 | pending | B1.12 | Queue first: raw body to R2, then to mpesa-inbox, both awaited, before Daraja gets success. No Postgres on the request path. Never ctx.waitUntil. |
+| INV-02 | implemented | B1.12 | Queue first: raw body to R2, then to mpesa-inbox, both awaited, before Daraja gets success. No Postgres on the request path. Never ctx.waitUntil. |
 | INV-03 | implemented | B1.01 | Queue retries and DLQ: max_retries 100, 14-day retention, DLQ mpesa-inbox-dlq. The CI guard covers the config; the delay sequence and the R2 DLQ consumer land in B1.13 and B1.14. |
 | INV-04 | pending | B1.14 | Dead-letter handled state lives in R2 under dead-letter-handled/. The object is never rewritten. Cleanup removes only handled objects after about 12 months. |
 | INV-05 | implemented | B1.08 | Append-only ledger, allocations, and posted invoices. app_rw has INSERT and SELECT only on the protected tables. |
