@@ -30,6 +30,7 @@ import {
 } from './modules/payments'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
 import {
+  dispatchScheduledReminders,
   enqueueSmsOutbox,
   handleSmsOutbox,
   handleSmsOutboxDlq,
@@ -178,6 +179,16 @@ async function runScheduledJobs(env: Env): Promise<void> {
       const sweep = await runReceiptSweeper(sql, { clock, queue: env.SMS_OUTBOX })
       console.info(JSON.stringify({ event: 'receipt_sweeper.completed', ...sweep }))
     }
+
+    // B2.07: REMINDER_12 / REMINDER_15 on the 12th and 15th Africa/Nairobi (no-op other days).
+    if (env.SMS_OUTBOX) {
+      const reminders = await dispatchScheduledReminders(sql, {
+        clock,
+        queue: env.SMS_OUTBOX,
+        paybill: env.DARAJA_SHORTCODE ?? null,
+      })
+      console.info(JSON.stringify({ event: 'reminders.completed', ...reminders }))
+    }
   } finally {
     await client.end().catch(() => undefined)
   }
@@ -232,7 +243,7 @@ export default {
       message.retry({ delaySeconds: 60 })
     }
   },
-  /** B1.16 STK Query + B2.02 receipt sweeper. */
+  /** B1.16 STK Query + B2.02 receipt sweeper + B2.07 reminders (12th/15th EAT). */
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
     await runScheduledJobs(env)
   },

@@ -80,7 +80,8 @@ queue = "sms-outbox-local-dlq"
 max_batch_size = 10
 max_retries = 100
 
-# B1.16 STK Query + B2.02 receipt sweeper (every minute; sweeper filters by age).
+# B1.16 STK Query + B2.02 receipt sweeper + B2.07 reminders (every minute;
+# jobs filter by AsOfClock / Africa/Nairobi day — reminders only on the 12th & 15th).
 [triggers]
 crons = ["* * * * *"]
 
