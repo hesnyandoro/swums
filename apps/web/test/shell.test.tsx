@@ -39,8 +39,10 @@ describe('route shells', () => {
     unmount()
 
     renderEntry(adminRoutes, '/admin', '/admin')
-    expect(screen.getByRole('heading', { name: 'SWUMS staff' })).toBeInTheDocument()
-    expect(screen.getByText(/Staff console/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'SWUMS Admin' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Billing run' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('H12')).toBeInTheDocument())
+    expect(screen.getAllByText('KSh 3,370').length).toBeGreaterThan(0)
 
     cleanup()
     renderEntry(readRoutes, '/read', '/read')
