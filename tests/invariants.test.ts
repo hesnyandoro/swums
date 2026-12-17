@@ -19,10 +19,12 @@ describe('invariant traceability', () => {
     expect(catalog.get('INV-05')?.status).toBe('implemented')
     expect(catalog.get('INV-06')?.status).toBe('implemented')
     expect(catalog.get('INV-07')?.status).toBe('implemented')
+    expect(catalog.get('INV-08')?.status).toBe('implemented')
     expect(catalog.get('INV-09')?.status).toBe('implemented')
     expect(catalog.get('INV-10')?.status).toBe('implemented')
     expect(catalog.get('INV-16')?.status).toBe('implemented')
     expect(catalog.get('INV-17')?.status).toBe('implemented')
+    expect(catalog.get('INV-19')?.status).toBe('implemented')
     expect(() => assertInvariantTraceability(catalog, collectTaggedFiles(process.cwd()))).not.toThrow()
   })
 
@@ -53,8 +55,10 @@ describe('invariant traceability', () => {
         { path: 'tests/billing-tariff.test.ts', text: 'INV-09 golden water-charge table' },
         { path: 'tests/billing-catchup.test.ts', text: 'INV-10 golden catch-up cases' },
         { path: 'tests/ledger-allocation.test.ts', text: 'INV-07 allocation FIFO' },
+        { path: 'tests/corrections-b117.test.ts', text: 'INV-07 moves INV-08 waiver' },
         { path: 'tests/auth-iat.test.ts', text: 'INV-16 pure iat check' },
         { path: 'tests/auth-principal.test.ts', text: 'INV-17 principals never cross' },
+        { path: 'tests/readings-inv19.test.ts', text: 'INV-19 Idempotency-Key readings' },
         { path: 'tests/extra.test.ts', text: `it('${unknown}', () => {})` },
       ]),
     ).toThrow(/missing from tests\/invariants.md/)

@@ -334,7 +334,18 @@
             "$ref": "#/components/schemas/Uuid"
           },
           "reading_value": {
-            "$ref": "#/components/schemas/VolumeM3"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VolumeM3"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Null only when exception_code is NO_ACCESS or METER_FAULTY (spec §4). Up to 3 decimals (D5)."
+              }
+            ]
           },
           "reading_date": {
             "$ref": "#/components/schemas/Date"
@@ -1272,22 +1283,29 @@
         "type": "object",
         "properties": {
           "amount_kes": {
-            "$ref": "#/components/schemas/WholeShillings"
-          },
-          "phone": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Phone"
+                "$ref": "#/components/schemas/WholeShillings"
               },
               {
-                "description": "Defaults to the verified sign-in phone."
+                "description": "Whole shillings to charge. D6: may be a custom or partial amount (must be > 0)."
               }
             ]
+          },
+          "phone": {
+            "$ref": "#/components/schemas/KenyaMsisdnInput"
           }
         },
         "required": [
           "amount_kes"
         ]
+      },
+      "KenyaMsisdnInput": {
+        "type": "string",
+        "minLength": 9,
+        "maxLength": 16,
+        "description": "Phone that receives the PIN prompt (D6: any valid Kenyan MSISDN). Defaults to the verified sign-in phone.",
+        "example": "0700000001"
       },
       "AdminMe": {
         "type": "object",
@@ -5984,7 +6002,7 @@
     "/portal/accounts/{accountId}/stk-push": {
       "post": {
         "operationId": "createStkPush",
-        "summary": "Start an M-Pesa STK Push. The intent is created before Daraja is called; poll the intent, never decide success on the client (spec §5.3). Custom amount and other phone are pending decision D6.",
+        "summary": "Start an M-Pesa STK Push. Intent is created before Daraja; poll the intent (spec §5.3). D6: custom/partial amounts and any valid Kenyan phone are allowed; callback mismatches against the intent stay INTENT_MISMATCH.",
         "tags": [
           "portal"
         ],
@@ -6009,7 +6027,8 @@
           "content": {
             "application/json": {
               "example": {
-                "amount_kes": "3370"
+                "amount_kes": "500",
+                "phone": "0712345678"
               },
               "schema": {
                 "$ref": "#/components/schemas/StkPushBody"
@@ -10193,6 +10212,7 @@
     "/admin/accounts/{accountId}/credit-notes": {
       "post": {
         "operationId": "createCreditNote",
+        "summary": "Append-only CREDIT_NOTE; FIFO allocates preferring original_invoice_id (INV-07).",
         "tags": [
           "admin"
         ],
@@ -10291,6 +10311,16 @@
               }
             }
           },
+          "409": {
+            "description": "Allocation invariant failed, or invoice does not belong to the account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "501": {
             "description": "NOT_IMPLEMENTED: the contract route exists but its work item has not landed.",
             "content": {
@@ -10317,6 +10347,7 @@
     "/admin/accounts/{accountId}/debit-notes": {
       "post": {
         "operationId": "createDebitNote",
+        "summary": "Append-only DEBIT_NOTE; FIFO allocates oldest first (INV-07).",
         "tags": [
           "admin"
         ],
@@ -10406,6 +10437,16 @@
           },
           "404": {
             "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Allocation invariant failed, or invoice does not belong to the account.",
             "content": {
               "application/json": {
                 "schema": {
