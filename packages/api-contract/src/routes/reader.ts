@@ -50,7 +50,7 @@ export const getReaderMeRoute = createRoute({
   security: security.staff,
   responses: responses(
     {
-      200: json(StaffPrincipalSchema, 'The staff principal.', { kind: 'staff', email: staffEmail, role: 'reader' }),
+      200: json(StaffPrincipalSchema, 'The staff principal.', { kind: 'staff', email: staffEmail, role: 'READER' }),
     },
     staffErrors,
   ),

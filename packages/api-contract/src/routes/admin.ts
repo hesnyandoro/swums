@@ -18,6 +18,7 @@ import {
   ManualPaymentMethodSchema,
   ReadingReviewActionSchema,
   ReportIdSchema,
+  StaffRoleSchema,
 } from '../enums'
 import {
   accountExample,
@@ -263,9 +264,9 @@ export const getAdminMeRoute = createRoute({
   responses: responses(
     {
       200: json(
-        z.object({ kind: z.literal('staff'), email: z.email(), role: z.string() }).openapi('AdminMe'),
+        z.object({ kind: z.literal('staff'), email: z.email(), role: StaffRoleSchema }).openapi('AdminMe'),
         'Staff principal.',
-        { kind: 'staff', email: staffEmail, role: 'admin' },
+        { kind: 'staff', email: staffEmail, role: 'ADMIN' },
       ),
     },
     staffErrors,
