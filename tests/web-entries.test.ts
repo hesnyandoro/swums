@@ -85,5 +85,33 @@ describe('web entries', () => {
     expect(styles).toContain('var(--tap-target)')
     expect(styles).toContain('var(--font-variant-numeric)')
     expect(styles).not.toContain('@font-face')
+    expect(styles).toContain('var(--type-label-size)')
+    expect(styles).toContain('var(--type-caption-size)')
+  })
+
+  it('keeps the component gallery out of the production entries', () => {
+    for (const entry of [
+      'portal/main.tsx',
+      'portal/routes.tsx',
+      'admin/main.tsx',
+      'admin/routes.tsx',
+      'read/main.tsx',
+      'read/routes.tsx',
+      'shell.tsx',
+      'bootstrap.tsx',
+    ]) {
+      const source = read(`${webRoot}/src/${entry}`)
+      expect(source, entry).not.toContain('swums-ui-gallery')
+      expect(source, entry).not.toContain('dev/gallery')
+    }
+    const viteConfig = read(`${webRoot}/vite.config.ts`)
+    expect(viteConfig).not.toContain('dev/index.html')
+    expect(viteConfig).toContain("portal: resolve(root, 'index.html')")
+    expect(read(`${webRoot}/dev/index.html`)).toContain('/src/dev/main.tsx')
+
+    for (const file of [...walk(`${webRoot}/src/ui`), ...walk(`${webRoot}/src/dev`)]) {
+      if (!file.endsWith('.ts') && !file.endsWith('.tsx')) continue
+      expect(read(file), relative(webRoot, file)).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    }
   })
 })

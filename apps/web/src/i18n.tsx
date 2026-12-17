@@ -75,21 +75,26 @@ export function plural(locale: Locale, key: PluralKey, count: number): string {
 }
 
 /**
- * Whole shillings as "KSh 3,370". Intl's KES symbol is "Ksh" (and a
- * no-break space); the design sample uses the prefix "KSh" and a normal space.
- * Grouping still comes from the locale.
+ * Whole shillings as "KSh 3,370", or ledger amounts with 2 decimals.
+ * Intl's KES symbol is "Ksh" (and a no-break space); the design sample uses
+ * the prefix "KSh" and a normal space. Grouping still comes from the locale.
  */
-export function formatKes(amount: number | string, locale: Locale): string {
+export function formatMoney(amount: number | string, locale: Locale, fractionDigits: 0 | 2 = 0): string {
   const value = typeof amount === 'string' ? Number(amount) : amount
-  if (!Number.isInteger(value)) {
+  if (!Number.isFinite(value)) throw new Error('formatMoney expects a finite amount')
+  if (fractionDigits === 0 && !Number.isInteger(value)) {
     throw new Error('formatKes expects whole shillings')
   }
   const grouped = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 0,
-    minimumFractionDigits: 0,
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
     useGrouping: true,
   }).format(value)
   return `KSh ${grouped}`
+}
+
+export function formatKes(amount: number | string, locale: Locale): string {
+  return formatMoney(amount, locale, 0)
 }
 
 export function formatNairobi(date: Date, locale: Locale): string {
@@ -114,8 +119,14 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null)
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>('en-KE')
+export function I18nProvider({
+  children,
+  initialLocale = 'en-KE',
+}: {
+  children: ReactNode
+  initialLocale?: Locale
+}) {
+  const [locale, setLocale] = useState<Locale>(initialLocale)
 
   useEffect(() => {
     document.documentElement.lang = locale
