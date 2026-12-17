@@ -15,6 +15,7 @@ describe('invariant traceability', () => {
     expect(catalog.get('INV-03')?.status).toBe('implemented')
     expect(catalog.get('INV-05')?.status).toBe('implemented')
     expect(catalog.get('INV-06')?.status).toBe('implemented')
+    expect(catalog.get('INV-07')?.status).toBe('implemented')
     expect(catalog.get('INV-09')?.status).toBe('implemented')
     expect(catalog.get('INV-10')?.status).toBe('implemented')
     expect(catalog.get('INV-01')?.status).toBe('pending')
@@ -44,6 +45,7 @@ describe('invariant traceability', () => {
         { path: 'tests/schema-b.test.ts', text: 'INV-05 append-only INV-06 blocked types' },
         { path: 'tests/billing-tariff.test.ts', text: 'INV-09 golden water-charge table' },
         { path: 'tests/billing-catchup.test.ts', text: 'INV-10 golden catch-up cases' },
+        { path: 'tests/ledger-allocation.test.ts', text: 'INV-07 allocation FIFO' },
         { path: 'tests/extra.test.ts', text: `it('${unknown}', () => {})` },
       ]),
     ).toThrow(/missing from tests\/invariants.md/)
