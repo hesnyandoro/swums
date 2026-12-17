@@ -1,4 +1,5 @@
 import type { Env } from '../env'
+import { isResidentSignInEnabled } from '../modules/auth/resident-signin'
 import { createAccessJwtVerifier, type AccessJwtVerifier } from './access-jwt'
 import type { CustomerAuth, CustomerLinkLookup } from './customer-auth'
 import {
@@ -81,11 +82,14 @@ export function resolveAuthServices(options: CreateAuthServicesOptions = {}): Au
     customerLinks: options.customerLinks ?? new FakeCustomerLinkLookup(),
     customerIssuer: customerIssuer ?? FAKE_SUPABASE_ISSUER,
     accessIssuer: accessIssuer ?? FAKE_ACCESS_ISSUER,
+    residentSignInEnabled: isResidentSignInEnabled(env?.RESIDENT_SIGNIN_ENABLED),
   }
 }
 
 /** Test helper: FakeAccessAuth + FakeCustomerAuth wired to matching verifiers. */
-export async function createTestAuthBundle(): Promise<{
+export async function createTestAuthBundle(options?: {
+  residentSignInEnabled?: boolean
+}): Promise<{
   services: AuthServices
   accessAuth: FakeAccessAuth
   customerAuth: FakeCustomerAuth
@@ -110,6 +114,8 @@ export async function createTestAuthBundle(): Promise<{
       customerLinks,
       customerIssuer: FAKE_SUPABASE_ISSUER,
       accessIssuer: FAKE_ACCESS_ISSUER,
+      // Portal tests need sign-in on unless the case is the kill switch itself.
+      residentSignInEnabled: options?.residentSignInEnabled ?? true,
     },
     accessAuth,
     customerAuth,

@@ -28,6 +28,7 @@ import {
   runStkQueryJob,
   type MpesaInboxMessage,
 } from './modules/payments'
+import { authHookImplementations } from './modules/auth'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
 import { adminCorrectionImplementations } from './routes/admin-corrections'
 import { adminPaymentImplementations } from './routes/admin-payments'
@@ -113,6 +114,8 @@ export function createApp(options: CreateAppOptions = {}) {
       ...adminPaymentImplementations,
       ...adminCorrectionImplementations,
       ...stkPushImplementations,
+      // B2.05: Supabase Auth hooks (Send SMS, Before User Created, Custom Access Token).
+      ...authHookImplementations,
     ]),
   )
   return app

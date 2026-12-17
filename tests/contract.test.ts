@@ -18,6 +18,7 @@ import {
   renderOpenApiDocument,
   serverOnlyRoutes,
 } from '@swums/api-contract'
+import { authHookImplementations } from '../apps/api/src/modules/auth'
 import { callbackImplementations } from '../apps/api/src/modules/payments'
 import { adminCorrectionImplementations } from '../apps/api/src/routes/admin-corrections'
 import { adminPaymentImplementations } from '../apps/api/src/routes/admin-payments'
@@ -35,6 +36,7 @@ const landedImplementations = [
   ...adminPaymentImplementations,
   ...adminCorrectionImplementations,
   ...stkPushImplementations,
+  ...authHookImplementations,
 ]
 
 describe('health and OpenAPI', () => {
@@ -91,6 +93,9 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('waiveLateFee')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('createStkPush')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getPortalPaymentIntent')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('sendSmsHook')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('beforeUserCreatedHook')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('customAccessTokenHook')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
@@ -151,8 +156,6 @@ describe('501 stubs for unimplemented routes', () => {
         "POST /admin/statements/import (B2.04)",
         "POST /admin/tariffs/{id}/publish (B3.03)",
         "POST /cb/dlr/{token} (B2.03)",
-        "POST /hooks/before-user-created (B2.05)",
-        "POST /hooks/send-sms (B2.05)",
         "POST /portal/link (B3.01)",
         "POST /read/api/readings (B2.01)",
         "POST /read/api/readings/{readingId}/photo-upload (B2.01)",

@@ -20,9 +20,9 @@ Traceability catalog for the consolidated build plan, Section 6. CI checks that 
 
 `INV-08` is implemented by B1.17 in `apps/api/src/modules/payments/corrections.ts` and tagged in `tests/corrections-b117.test.ts`: a waiver reverses allocations on the LATE_FEE debit, posts a CREDIT_NOTE with `late_fee_id`, allocates that credit only to the fee, sets `LateFee.status = WAIVED`, then re-runs FIFO so freed credit goes to the oldest unpaid debit; a second waiver is rejected. Credit and debit notes, payment REVERSE, and REASSIGN are append-only (INV-08 / INV-05): posted ledger and allocation rows are never updated or deleted.
 
-`INV-16` is implemented for the pure `iat` check by B1.10 in `apps/api/src/auth/iat-check.ts` and tagged in `tests/auth-iat.test.ts` (and the portal middleware path in `tests/auth-principal.test.ts`): reject only when `iat < floor(epoch_seconds(linked_at)) − 2`. The end-to-end unlink/relink database test and `signOut({scope:'others'})` order remain B3.01 / F3.4.
+`INV-16` is implemented for the pure `iat` check by B1.10 in `apps/api/src/auth/iat-check.ts` and tagged in `tests/auth-iat.test.ts` (and the portal middleware path in `tests/auth-principal.test.ts`): reject only when `iat < floor(epoch_seconds(linked_at)) − 2`. B2.05 (`apps/api/src/modules/auth/`, tagged in `tests/auth-hooks-b205.test.ts`) adds Supabase Auth hooks, the `RESIDENT_SIGNIN_ENABLED` kill switch on portal/OTP paths, custom access-token claims (`customer_id` / `account_ids` / `swums_role=RESIDENT`), and KV rate limits, while portal middleware still resolves `customer_id` from the active link (never from the token alone). The end-to-end unlink/relink database test and `signOut({scope:'others'})` order remain B3.01 / F3.4.
 
-`INV-17` is implemented by B1.10 in `apps/api/src/auth/middleware.ts` and `ownership.ts`, tagged in `tests/auth-principal.test.ts`: staff routes accept only the Access token, `/portal/*` accepts only the Supabase token, and object-level ownership returns 404/403 for another customer's resource.
+`INV-17` is implemented by B1.10 in `apps/api/src/auth/middleware.ts` and `ownership.ts`, tagged in `tests/auth-principal.test.ts` and reinforced by B2.05 in `tests/auth-hooks-b205.test.ts`: staff routes accept only the Access token (resident JWTs rejected; kill switch never blocks Access), `/portal/*` accepts only the Supabase token, and object-level ownership returns 404/403 for another customer's resource.
 
 Every other invariant is pending its owning item.
 
@@ -43,8 +43,8 @@ Every other invariant is pending its owning item.
 | INV-13 | pending | B2.04 | Reconciliation covers PAYBILL and STK_PUSH only. CASH, BANK, and TILL are never differences. covered_through is stored per import. |
 | INV-14 | pending | B2.03 | delivered_at is set by the delivery-report HTTP handler on the first final Success and is never overwritten. |
 | INV-15 | pending | B2.02 | Notification idempotency: bills and reminders unique per account and period; receipts unique per payment. The sweeper re-enqueues PENDING after 15 minutes. |
-| INV-16 | implemented | B1.10 | Pure iat check: reject only when iat is below floor(linked_at) minus 2 seconds. Link/unlink and client signOut order remain B3.01 / F3.4. |
-| INV-17 | implemented | B1.10 | Staff routes accept only the Access token. /portal/* accepts only the Supabase token. Object-level checks on every portal call. |
+| INV-16 | implemented | B1.10, B2.05 | Pure iat check: reject only when iat is below floor(linked_at) minus 2 seconds. B2.05 hooks + kill switch + claims enrichment; link/unlink and client signOut order remain B3.01 / F3.4. |
+| INV-17 | implemented | B1.10, B2.05 | Staff routes accept only the Access token. /portal/* accepts only the Supabase token. Object-level checks on every portal call. B2.05 reinforces cross-token rejection and the resident kill switch. |
 | INV-18 | pending | B2.06 | One non-cancelled billing run per period. Posting is one transaction per account and is blocked without a fresh dump. |
 | INV-19 | pending | B2.01 | Reading ingestion upserts on Idempotency-Key. A second reading is DUPLICATE. A locked period returns PERIOD_LOCKED. The server recomputes consumption. |
 | INV-20 | pending | B2.09 | The disconnection list is a query: a late invoice still unpaid, with notice proof. Unpaid late fees or debit notes alone do not list an account. |

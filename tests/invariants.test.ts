@@ -57,6 +57,7 @@ describe('invariant traceability', () => {
         { path: 'tests/corrections-b117.test.ts', text: 'INV-07 moves INV-08 waiver' },
         { path: 'tests/auth-iat.test.ts', text: 'INV-16 pure iat check' },
         { path: 'tests/auth-principal.test.ts', text: 'INV-17 principals never cross' },
+        { path: 'tests/auth-hooks-b205.test.ts', text: 'INV-16 / INV-17 end-to-end' },
         { path: 'tests/extra.test.ts', text: `it('${unknown}', () => {})` },
       ]),
     ).toThrow(/missing from tests\/invariants.md/)
