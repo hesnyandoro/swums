@@ -6,6 +6,7 @@ import { SyncBar, type OutboxLabelState } from '../ui/sync-bar'
 import { LoadingState } from '../ui/states'
 import { nairobiTimestamp } from './clock'
 import { fillReader, readerText, type ReaderKey } from './copy'
+import type { ReaderGeolocation } from './gps'
 import {
   createClientReadingId,
   deleteQueued,
@@ -23,10 +24,6 @@ import {
 import { indexedDbAvailable, requestPersistentStorage } from './persist'
 import type { SyncTransport } from './sync'
 
-function readerSync() {
-  return import('./sync')
-}
-
 export interface ReaderServices {
   baseUrl: string
   openStore: () => Promise<OutboxStore>
@@ -35,7 +32,7 @@ export interface ReaderServices {
   persist: () => Promise<boolean>
   now: () => Date
   randomUUID: () => string
-  geolocation: Geolocation | null
+  geolocation: ReaderGeolocation | null
   compress: (file: Blob) => Promise<Blob>
   online: () => boolean
 }
@@ -61,14 +58,19 @@ export function defaultReaderServices(): ReaderServices {
   }
 }
 
-export function fetchTransport(fetchImpl: typeof fetch): SyncTransport {
-  return (url, request) =>
-    fetchImpl(url, {
-      method: request.method,
-      headers: request.headers,
-      body: request.body,
-      redirect: 'manual',
-    })
+async function onlineClient(services: ReaderServices): Promise<{
+  transport: SyncTransport
+  cacheReaderRoute: typeof import('./sync').cacheReaderRoute
+  fetchReaderJson: typeof import('./sync').fetchReaderJson
+  syncOutbox: typeof import('./sync').syncOutbox
+}> {
+  const [{ createHcSyncTransport }, sync] = await Promise.all([import('./live'), import('./sync')])
+  return {
+    transport: createHcSyncTransport({ baseUrl: services.baseUrl, fetch: services.fetch }),
+    cacheReaderRoute: sync.cacheReaderRoute,
+    fetchReaderJson: sync.fetchReaderJson,
+    syncOutbox: sync.syncOutbox,
+  }
 }
 
 interface ReaderModel {
@@ -165,8 +167,8 @@ export function ReaderLayout({ services = defaultReaderServices() }: { services?
     setSyncError(false)
     try {
       const store = await openStore()
-      const { syncOutbox } = await readerSync()
-      const report = await syncOutbox(store, fetchTransport(current.fetch), current.baseUrl)
+      const { syncOutbox, transport } = await onlineClient(current)
+      const report = await syncOutbox(store, transport, current.baseUrl)
       if (report.sessionExpired) setSession('expired')
       else if (report.synced === 0 && report.rejected === 0 && report.conflict === 0 && report.remaining > 0) setSyncError(true)
       else setSession('ok')
@@ -200,20 +202,13 @@ export function ReaderLayout({ services = defaultReaderServices() }: { services?
         let nextRoute = (await store.getRoute()) ?? null
         let nextSession: 'ok' | 'expired' = 'ok'
         if (current.online()) {
-          const transport = fetchTransport(current.fetch)
-          const { fetchReaderJson, toStoredRoute } = await readerSync()
+          const { fetchReaderJson, cacheReaderRoute, transport } = await onlineClient(current)
           const me = await fetchReaderJson(transport, `${current.baseUrl}/read/api/me`)
           if (me.kind === 'session') nextSession = 'expired'
           else if (me.kind === 'ok') {
-            const routeResponse = await fetchReaderJson(transport, `${current.baseUrl}/read/api/route`)
-            if (routeResponse.kind === 'session') nextSession = 'expired'
-            else if (routeResponse.kind === 'ok') {
-              const stored = toStoredRoute(routeResponse.body)
-              if (stored) {
-                await store.putRoute(stored)
-                nextRoute = stored
-              }
-            }
+            const cached = await cacheReaderRoute(store, transport, current.baseUrl)
+            if (cached.kind === 'session') nextSession = 'expired'
+            else if (cached.kind === 'cached') nextRoute = cached.route
           }
         }
         if (!active) return
@@ -256,21 +251,18 @@ export function ReaderLayout({ services = defaultReaderServices() }: { services?
       setSyncError(true)
       return
     }
-    const { fetchReaderJson, toStoredRoute } = await readerSync()
-    const response = await fetchReaderJson(fetchTransport(current.fetch), `${current.baseUrl}/read/api/route`)
-    if (response.kind === 'session') {
+    const { cacheReaderRoute, transport } = await onlineClient(current)
+    const cached = await cacheReaderRoute(await openStore(), transport, current.baseUrl)
+    if (cached.kind === 'session') {
       setSession('expired')
       return
     }
-    if (response.kind !== 'ok') {
+    if (cached.kind === 'offline') {
       setSyncError(true)
       return
     }
-    const stored = toStoredRoute(response.body)
-    if (!stored) return
-    const store = await openStore()
-    await store.putRoute(stored)
-    setRoute(stored)
+    if (cached.kind !== 'cached') return
+    setRoute(cached.route)
     setSession('ok')
   }, [openStore])
 

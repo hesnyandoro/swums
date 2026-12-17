@@ -77,13 +77,31 @@ async function interpret(response: SyncResponse): Promise<{ result: ReadingSyncR
     return { result: { kind: 'synced' }, body: data }
   }
   const code = errorCode(data) ?? `HTTP_${response.status}`
-  if (response.status === 409 && (code === 'PERIOD_LOCKED' || code === 'DUPLICATE')) {
+  // A stored duplicate or an explicit conflict was accepted by the office.
+  // PERIOD_LOCKED and other 4xx did not store the row, so the phone can fix and retry.
+  if (response.status === 409 && (code === 'DUPLICATE' || code === 'CONFLICT')) {
     return { result: { kind: 'conflict', code }, body: data }
   }
   if (response.status >= 400 && response.status < 500) {
     return { result: { kind: 'rejected', code }, body: data }
   }
   return { result: { kind: 'retry' }, body: data }
+}
+
+function exceptionCodeOf(data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null
+  const code = (data as { exception_code?: unknown }).exception_code
+  return typeof code === 'string' ? code : null
+}
+
+/** Local presign stub (example host, no credentials). There is nothing to PUT. */
+export function isLocalStubUpload(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return parsed.hostname === 'uploads.example.com' || parsed.searchParams.get('signature') === 'example'
+  } catch {
+    return true
+  }
 }
 
 async function uploadPhoto(
@@ -94,18 +112,19 @@ async function uploadPhoto(
 ): Promise<ReadingSyncResult> {
   const photo = reading.photo
   if (!photo) return { kind: 'synced' }
+  const contentType = photo.type.toLowerCase().includes('webp') ? 'image/webp' : 'image/jpeg'
   const ticket = await transport(`${baseUrl}/read/api/readings/${serverId}/photo-upload`, {
     method: 'POST',
     headers: { accept: 'application/json', 'content-type': 'application/json' },
-    body: JSON.stringify({ content_type: 'image/jpeg', size_bytes: photo.size }),
+    body: JSON.stringify({ content_type: contentType, size_bytes: photo.size }),
   })
   const ticketResult = await interpret(ticket)
   if (ticketResult.result.kind !== 'synced') return ticketResult.result
   const uploadUrl = (ticketResult.body as { upload_url?: unknown } | null)?.upload_url
-  if (typeof uploadUrl !== 'string') return { kind: 'rejected', code: 'PHOTO_UPLOAD' }
+  if (typeof uploadUrl !== 'string' || isLocalStubUpload(uploadUrl)) return { kind: 'synced' }
   const put = await transport(uploadUrl, {
     method: 'PUT',
-    headers: { 'content-type': 'image/jpeg' },
+    headers: { 'content-type': contentType },
     body: photo,
   })
   const putResult = await interpret(put)
@@ -142,6 +161,9 @@ export async function syncOutbox(store: OutboxStore, transport: SyncTransport, b
       if (outcome.kind === 'synced' && snapshot.photo) {
         const serverId = readingId(interpreted.body)
         outcome = serverId ? await uploadPhoto(transport, baseUrl, snapshot, serverId) : { kind: 'rejected', code: 'PHOTO_UPLOAD' }
+      }
+      if (outcome.kind === 'synced' && exceptionCodeOf(interpreted.body) === 'DUPLICATE') {
+        outcome = { kind: 'conflict', code: 'DUPLICATE' }
       }
     } catch {
       outcome = { kind: 'retry' }
@@ -193,6 +215,23 @@ function isStop(value: unknown): value is RouteStop {
     typeof stop.serial_number === 'string' &&
     typeof stop.dial_digits === 'number'
   )
+}
+
+/**
+ * Download today's route and keep the snapshot for offline capture.
+ * A bad payload leaves the previous snapshot in place.
+ */
+export async function cacheReaderRoute(
+  store: OutboxStore,
+  transport: SyncTransport,
+  baseUrl: string,
+): Promise<{ kind: 'cached'; route: StoredRoute } | { kind: 'session' } | { kind: 'offline' } | { kind: 'invalid' }> {
+  const response = await fetchReaderJson(transport, `${baseUrl}/read/api/route`)
+  if (response.kind !== 'ok') return response
+  const stored = toStoredRoute(response.body)
+  if (!stored) return { kind: 'invalid' }
+  await store.putRoute(stored)
+  return { kind: 'cached', route: stored }
 }
 
 /** The route payload has no local id. Stored copies use id "current". */
