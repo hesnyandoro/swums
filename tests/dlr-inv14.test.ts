@@ -98,6 +98,7 @@ function testEnv(database: string, options?: { asOf?: string; queueSend?: Return
     ASSETS: { fetch: async () => new Response(null, { status: 404 }) } as unknown as Env['ASSETS'],
     MPESA_INBOX: { send: vi.fn() } as unknown as Env['MPESA_INBOX'],
     SMS_OUTBOX: { send: queueSend } as unknown as Env['SMS_OUTBOX'],
+    PDF_OUTBOX: { send: vi.fn() } as unknown as Env['PDF_OUTBOX'],
     ENVIRONMENT: 'test',
     RESIDENT_SIGNIN_ENABLED: 'false',
     AS_OF_CLOCK_ENABLED: 'true',
