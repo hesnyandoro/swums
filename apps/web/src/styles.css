@@ -1,0 +1,25 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-field-primary: var(--field-mode-primary);
+  --color-surface: var(--surface);
+  --font-sans: var(--font-sans);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  color: var(--text);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+body.reader {
+  font-size: var(--font-size-reader);
+}

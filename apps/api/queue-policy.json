@@ -1,0 +1,19 @@
+{
+  "description": "Queue settings wrangler.toml cannot express. Retention is applied when the queues are created, with: wrangler queues update <name> --message-retention-period-secs 1209600. The free plan caps retention at 24 hours; 14 days needs the Workers paid plan (spec §5.3). This file does not create queues and holds no credentials.",
+  "retentionCommand": "wrangler queues update <name> --message-retention-period-secs 1209600",
+  "allowedQueueNames": ["mpesa-inbox", "mpesa-inbox-dlq"],
+  "inbox": {
+    "name": "mpesa-inbox",
+    "producerBinding": "MPESA_INBOX",
+    "maxRetries": 100,
+    "deadLetterQueue": "mpesa-inbox-dlq",
+    "messageRetentionSeconds": 1209600
+  },
+  "deadLetter": {
+    "name": "mpesa-inbox-dlq",
+    "messageRetentionSeconds": 1209600,
+    "consumerWritesTo": "r2",
+    "consumerWritesToPostgres": false,
+    "objectKey": "dead-letter/<queue>/YYYY-MM-DD/<id>.json"
+  }
+}

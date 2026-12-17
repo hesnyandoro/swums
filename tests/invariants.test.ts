@@ -1,0 +1,44 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import {
+  assertInvariantTraceability,
+  collectTaggedFiles,
+  parseCatalog,
+  type CatalogEntry,
+} from '../scripts/invariants'
+
+const catalogText = readFileSync(new URL('./invariants.md', import.meta.url), 'utf8')
+
+describe('invariant traceability', () => {
+  it('accepts the catalog and the tagged tests in this repo', () => {
+    const catalog = parseCatalog(catalogText)
+    expect(catalog.get('INV-03')?.status).toBe('implemented')
+    expect(catalog.get('INV-01')?.status).toBe('pending')
+    expect(() => assertInvariantTraceability(catalog, collectTaggedFiles(process.cwd()))).not.toThrow()
+  })
+
+  it('fails when an implemented invariant has no tagged test', () => {
+    const catalog = new Map<string, CatalogEntry>()
+    for (let index = 1; index <= 21; index += 1) {
+      const id = `INV-${String(index).padStart(2, '0')}`
+      catalog.set(id, { status: 'pending', owner: 'later', summary: 'pending' })
+    }
+    const implemented = catalog.get('INV-09')
+    if (!implemented) throw new Error('missing row')
+    catalog.set('INV-09', { ...implemented, status: 'implemented' })
+    expect(() => assertInvariantTraceability(catalog, [{ path: 'tests/empty.test.ts', text: 'no tags' }])).toThrow(
+      /INV-09/,
+    )
+  })
+
+  it('fails when a test tags an id that is not in the catalog', () => {
+    const catalog = parseCatalog(catalogText)
+    const unknown = `INV-${'99'}`
+    expect(() =>
+      assertInvariantTraceability(catalog, [
+        { path: 'tests/queue-policy.test.ts', text: 'INV-03 queue config guard' },
+        { path: 'tests/extra.test.ts', text: `it('${unknown}', () => {})` },
+      ]),
+    ).toThrow(/missing from tests\/invariants.md/)
+  })
+})

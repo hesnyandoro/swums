@@ -1,0 +1,72 @@
+# SWUMS API skeleton (B1.01). Placeholders only.
+# No account_id, no secrets, no real Hyperdrive IDs, no real bucket names.
+# Bindings are not inherited by named environments, so test and production
+# repeat them. Queue retention is not a consumer key; see queue-policy.json.
+"$schema" = "./node_modules/wrangler/config-schema.json"
+name = "swums-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-17"
+compatibility_flags = ["nodejs_compat"]
+
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "00000000000000000000000000000001"
+localConnectionString = "postgresql://swums@127.0.0.1:5432/swums"
+
+[[r2_buckets]]
+binding = "OBJECTS"
+bucket_name = "swums-objects-local-placeholder"
+
+[[queues.producers]]
+binding = "MPESA_INBOX"
+queue = "mpesa-inbox"
+
+[[queues.consumers]]
+queue = "mpesa-inbox"
+max_batch_size = 10
+max_retries = 100
+dead_letter_queue = "mpesa-inbox-dlq"
+
+[env.test]
+name = "swums-api-test"
+
+[[env.test.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "00000000000000000000000000000002"
+
+[[env.test.r2_buckets]]
+binding = "OBJECTS"
+bucket_name = "swums-objects-test-placeholder"
+
+[[env.test.queues.producers]]
+binding = "MPESA_INBOX"
+queue = "mpesa-inbox"
+
+[[env.test.queues.consumers]]
+queue = "mpesa-inbox"
+max_batch_size = 10
+max_retries = 100
+dead_letter_queue = "mpesa-inbox-dlq"
+
+[env.production]
+name = "swums-api"
+workers_dev = false
+preview_urls = false
+
+[[env.production.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "00000000000000000000000000000003"
+
+[[env.production.r2_buckets]]
+binding = "OBJECTS"
+bucket_name = "swums-objects-prod-placeholder"
+
+[[env.production.queues.producers]]
+binding = "MPESA_INBOX"
+queue = "mpesa-inbox"
+
+[[env.production.queues.consumers]]
+queue = "mpesa-inbox"
+max_batch_size = 10
+max_retries = 100
+dead_letter_queue = "mpesa-inbox-dlq"

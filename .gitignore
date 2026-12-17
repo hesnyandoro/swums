@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.wrangler/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.dev.vars
+.netlify
+.DS_Store
