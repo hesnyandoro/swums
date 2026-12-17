@@ -44,3 +44,5 @@ pnpm --filter @swums/api-contract check:openapi -- --write
 ```
 
 Workflow, commit messages, and pull requests: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Environments, GitHub Actions deploys, migrations, and the live provisioning checklist: [docs/environments.md](docs/environments.md).

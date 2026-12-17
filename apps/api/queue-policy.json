@@ -1,7 +1,45 @@
 {
-  "description": "Queue settings wrangler.toml cannot express. Retention is applied when the queues are created, with: wrangler queues update <name> --message-retention-period-secs 1209600. The free plan caps retention at 24 hours; 14 days needs the Workers paid plan (spec §5.3). This file does not create queues and holds no credentials.",
+  "description": "Queue settings wrangler.toml cannot express. Retention is applied when each queue is created: wrangler queues update <name> --message-retention-period-secs 1209600. Run it for every name below. The Workers Free plan caps retention at 24 hours; 14 days needs the Workers paid plan (spec §5.3). Local queue names are not created in Cloudflare. This file does not create queues and holds no credentials.",
   "retentionCommand": "wrangler queues update <name> --message-retention-period-secs 1209600",
-  "allowedQueueNames": ["mpesa-inbox", "mpesa-inbox-dlq"],
+  "allowedQueueNames": [
+    "mpesa-inbox-local",
+    "mpesa-inbox-local-dlq",
+    "mpesa-inbox-test",
+    "mpesa-inbox-test-dlq",
+    "mpesa-inbox",
+    "mpesa-inbox-dlq"
+  ],
+  "queues": [
+    { "name": "mpesa-inbox-local", "messageRetentionSeconds": 1209600, "role": "local inbox (wrangler dev only)" },
+    { "name": "mpesa-inbox-local-dlq", "messageRetentionSeconds": 1209600, "role": "local dead letter (wrangler dev only)" },
+    { "name": "mpesa-inbox-test", "messageRetentionSeconds": 1209600, "role": "test inbox" },
+    { "name": "mpesa-inbox-test-dlq", "messageRetentionSeconds": 1209600, "role": "test dead letter" },
+    { "name": "mpesa-inbox", "messageRetentionSeconds": 1209600, "role": "production inbox" },
+    { "name": "mpesa-inbox-dlq", "messageRetentionSeconds": 1209600, "role": "production dead letter" }
+  ],
+  "environments": {
+    "local": {
+      "inbox": "mpesa-inbox-local",
+      "deadLetterQueue": "mpesa-inbox-local-dlq",
+      "producerBinding": "MPESA_INBOX",
+      "maxRetries": 100,
+      "messageRetentionSeconds": 1209600
+    },
+    "test": {
+      "inbox": "mpesa-inbox-test",
+      "deadLetterQueue": "mpesa-inbox-test-dlq",
+      "producerBinding": "MPESA_INBOX",
+      "maxRetries": 100,
+      "messageRetentionSeconds": 1209600
+    },
+    "production": {
+      "inbox": "mpesa-inbox",
+      "deadLetterQueue": "mpesa-inbox-dlq",
+      "producerBinding": "MPESA_INBOX",
+      "maxRetries": 100,
+      "messageRetentionSeconds": 1209600
+    }
+  },
   "inbox": {
     "name": "mpesa-inbox",
     "producerBinding": "MPESA_INBOX",

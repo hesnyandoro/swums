@@ -20,9 +20,12 @@ DATABASE_URL=postgresql://swums@127.0.0.1:5432/swums pnpm db:migrate
 # After a restore or when roles already exist with a password
 DATABASE_ADMIN_URL=… DATABASE_MIGRATOR_URL=… pnpm db:migrate
 
-# Production / Supabase
+# Production / Supabase. Only from the manual production workflow, after a
+# verified dump from the last 2 hours. See docs/environments.md.
 pnpm db:migrate --target supabase
 ```
+
+Test (Neon) uses the default target, not `--target supabase`. The GitHub Actions workflows call this runner; do not point them at a database URL committed in git.
 
 When `DATABASE_MIGRATOR_URL` is unset, the admin connection runs `SET ROLE migrator` (local trust auth only).
 

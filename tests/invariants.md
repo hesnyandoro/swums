@@ -2,7 +2,7 @@
 
 Traceability catalog for the consolidated build plan, Section 6. CI checks that `INV-01` through `INV-21` each have a row, that every `implemented` row has a tagged test, and that every `INV-xx` tag in tests is a row in this file.
 
-`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off). The retry delay sequence and the DLQ consumer remain B1.13 and B1.14.
+`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off). B1.04 extends that guard so test and production do not share Hyperdrive configs, R2 buckets, or queues, and so the production as-of clock stays off. The retry delay sequence and the DLQ consumer remain B1.13 and B1.14.
 
 `INV-09` is implemented by B1.06 in `apps/api/src/modules/billing/` and tagged in `tests/billing-tariff.test.ts`: the §7.1 golden water-charge table, §11 (1) and (2) rounding (720.135 → 720; 787.5 → 788), and the catch-up amounts 6,740, 4,748, 4,970, 10,110 and 1,200 priced from their slice day counts.
 
@@ -14,7 +14,7 @@ Every other invariant is pending its owning item.
 | --- | --- | --- | --- |
 | INV-01 | pending | B1.13 | Atomic ingestion: one transaction locks the account, inserts Payment, posts the ledger entry, allocates, and writes the receipt row; SMS is enqueued only after commit. |
 | INV-02 | pending | B1.12 | Queue first: raw body to R2, then to mpesa-inbox, both awaited, before Daraja gets success. No Postgres on the request path. Never ctx.waitUntil. |
-| INV-03 | implemented | B1.01 | Queue retries and DLQ: max_retries 100, 14-day retention, DLQ mpesa-inbox-dlq. The CI guard covers the config; the delay sequence and the R2 DLQ consumer land in B1.13 and B1.14. |
+| INV-03 | implemented | B1.01, B1.04 | Queue retries and DLQ: max_retries 100, 14-day retention, DLQ mpesa-inbox-dlq. The CI guard covers the config and environment separation; the delay sequence and the R2 DLQ consumer land in B1.13 and B1.14. |
 | INV-04 | pending | B1.14 | Dead-letter handled state lives in R2 under dead-letter-handled/. The object is never rewritten. Cleanup removes only handled objects after about 12 months. |
 | INV-05 | pending | B1.08 | Append-only ledger, allocations, and posted invoices. app_rw has INSERT and SELECT only on the protected tables. |
 | INV-06 | pending | B1.08 | ADJUSTMENT, DEPOSIT_OFFSET, and REFUND are rejected at launch. No deposit. |
