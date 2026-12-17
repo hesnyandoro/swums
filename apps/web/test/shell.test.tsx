@@ -46,8 +46,12 @@ describe('route shells', () => {
 
     cleanup()
     renderEntry(readRoutes, '/read', '/read')
-    expect(await screen.findByRole('heading', { name: 'SWUMS reader' })).toBeInTheDocument()
-    expect(await screen.findByText(/Chrome on Android/)).toBeInTheDocument()
+    // The loading shell renders the same heading, then replaces that node.
+    // Wait until the unsupported-browser copy and the heading are on screen together.
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'SWUMS reader' })).toBeInTheDocument()
+      expect(screen.getByText(/Chrome on Android/)).toBeInTheDocument()
+    })
   })
 
   it('switches the portal shell between en-KE and sw-KE', async () => {
