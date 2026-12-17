@@ -159,9 +159,9 @@ export const ApprovalStatusSchema = z.enum(['PENDING', 'APPROVED', 'REJECTED']).
 /** Data-rights requests (spec §9.4): access, correction and deletion (anonymised where retention applies). */
 export const DataRightsKindSchema = z.enum(['ACCESS', 'CORRECTION', 'DELETION']).openapi('DataRightsKind')
 
-/** Reconciliation difference side (spec §5.3). */
+/** Reconciliation difference side (spec §5.3 / INV-13). */
 export const ReconciliationSideSchema = z
-  .enum(['STATEMENT_ONLY', 'PAYMENT_ONLY'])
+  .enum(['STATEMENT_ONLY', 'PAYMENT_ONLY', 'AMOUNT_MISMATCH'])
   .openapi('ReconciliationSide')
 
 export type ReadingStatus = z.infer<typeof ReadingStatusSchema>
@@ -177,6 +177,8 @@ export type BillingRunStatus = z.infer<typeof BillingRunStatusSchema>
 export type InvoicePaymentStatus = z.infer<typeof InvoicePaymentStatusSchema>
 export type NotificationKind = z.infer<typeof NotificationKindSchema>
 export type NotificationStatus = z.infer<typeof NotificationStatusSchema>
+export type NotificationChannel = z.infer<typeof NotificationChannelSchema>
+export type ManualNoticeKind = z.infer<typeof ManualNoticeKindSchema>
 export type DeliveryReportStatus = z.infer<typeof DeliveryReportStatusSchema>
 export type ReportId = z.infer<typeof ReportIdSchema>
 export type StaffRole = z.infer<typeof StaffRoleSchema>

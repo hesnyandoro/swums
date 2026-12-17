@@ -23,6 +23,8 @@ const SCHEMA_B_TABLES = [
   'payment_corrections',
   'payment_intents',
   'payments',
+  'statement_imports',
+  'statement_rows',
 ]
 
 const APPEND_ONLY_TABLES = ['allocations', 'ledger_entries', 'payment_corrections'] as const

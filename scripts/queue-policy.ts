@@ -1,5 +1,7 @@
 export const INBOX_QUEUE = 'mpesa-inbox'
 export const DEAD_LETTER_QUEUE = 'mpesa-inbox-dlq'
+export const SMS_OUTBOX_QUEUE = 'sms-outbox'
+export const SMS_DEAD_LETTER_QUEUE = 'sms-outbox-dlq'
 export const RETENTION_SECONDS = 1_209_600
 export const LOCAL_DATABASE_URL = 'postgresql://swums@127.0.0.1:5432/swums'
 export const ACCESS_TEAM_PLACEHOLDER = 'placeholder.cloudflareaccess.com'
@@ -91,6 +93,9 @@ type EnvironmentQueues = {
   inbox: string
   deadLetterQueue: string
   producerBinding: string
+  smsOutbox: string
+  smsDeadLetterQueue: string
+  smsProducerBinding: string
   maxRetries: number
   messageRetentionSeconds: number
 }
@@ -101,6 +106,13 @@ export type QueuePolicy = {
   queues: { name: string; messageRetentionSeconds: number; role: string }[]
   environments: Record<EnvName, EnvironmentQueues>
   inbox: {
+    name: string
+    producerBinding: string
+    maxRetries: number
+    deadLetterQueue: string
+    messageRetentionSeconds: number
+  }
+  smsOutbox: {
     name: string
     producerBinding: string
     maxRetries: number
@@ -187,7 +199,12 @@ export function assertQueueConfig(toml: string, policy: QueuePolicy): void {
 
     hyperdriveIds.push(...assertHyperdrive(blocks, spec.hyperdrive, envName))
     buckets.push(assertBucket(blocks, spec.r2))
-    queueNames.push(queues.inbox, queues.deadLetterQueue)
+    queueNames.push(
+      queues.inbox,
+      queues.deadLetterQueue,
+      queues.smsOutbox,
+      queues.smsDeadLetterQueue,
+    )
     assertConsumer(blocks, spec.consumer, queues)
     assertProducer(blocks, spec.producer, queues)
     audiences.push(assertVars(blocks, spec.vars, envName))
@@ -202,7 +219,9 @@ export function assertQueueConfig(toml: string, policy: QueuePolicy): void {
   assertDisjoint('an R2 bucket', [assertBucket(blocks, BLOCKS.test.r2)], [assertBucket(blocks, BLOCKS.production.r2)])
   if (
     policy.environments.test.inbox === policy.environments.production.inbox ||
-    policy.environments.test.deadLetterQueue === policy.environments.production.deadLetterQueue
+    policy.environments.test.deadLetterQueue === policy.environments.production.deadLetterQueue ||
+    policy.environments.test.smsOutbox === policy.environments.production.smsOutbox ||
+    policy.environments.test.smsDeadLetterQueue === policy.environments.production.smsDeadLetterQueue
   ) {
     throw new Error('config: test and production must not share queues')
   }
@@ -253,9 +272,32 @@ function assertPolicy(policy: QueuePolicy): void {
   if (policy.environments.production.deadLetterQueue !== DEAD_LETTER_QUEUE) {
     throw new Error(`INV-03: production dead letter queue must be ${DEAD_LETTER_QUEUE}`)
   }
+  if (!policy.smsOutbox || policy.smsOutbox.name !== SMS_OUTBOX_QUEUE) {
+    throw new Error(`INV-03: sms outbox queue must be ${SMS_OUTBOX_QUEUE}`)
+  }
+  if (policy.smsOutbox.producerBinding !== 'SMS_OUTBOX') {
+    throw new Error('INV-03: SMS producer binding must be SMS_OUTBOX')
+  }
+  if (policy.smsOutbox.maxRetries !== 100) {
+    throw new Error('INV-03: SMS max_retries must be 100')
+  }
+  if (policy.smsOutbox.deadLetterQueue !== SMS_DEAD_LETTER_QUEUE) {
+    throw new Error(`INV-03: SMS dead letter queue must be ${SMS_DEAD_LETTER_QUEUE}`)
+  }
+  if (policy.smsOutbox.messageRetentionSeconds !== RETENTION_SECONDS) {
+    throw new Error(`INV-03: SMS outbox retention must be ${RETENTION_SECONDS} seconds`)
+  }
+  if (policy.environments.production.smsOutbox !== SMS_OUTBOX_QUEUE) {
+    throw new Error(`INV-03: production SMS outbox must be ${SMS_OUTBOX_QUEUE}`)
+  }
+  if (policy.environments.production.smsDeadLetterQueue !== SMS_DEAD_LETTER_QUEUE) {
+    throw new Error(`INV-03: production SMS dead letter must be ${SMS_DEAD_LETTER_QUEUE}`)
+  }
   if (
     policy.environments.test.inbox === policy.environments.production.inbox ||
-    policy.environments.test.deadLetterQueue === policy.environments.production.deadLetterQueue
+    policy.environments.test.deadLetterQueue === policy.environments.production.deadLetterQueue ||
+    policy.environments.test.smsOutbox === policy.environments.production.smsOutbox ||
+    policy.environments.test.smsDeadLetterQueue === policy.environments.production.smsDeadLetterQueue
   ) {
     throw new Error('config: test and production must not share queues')
   }
@@ -272,11 +314,19 @@ function assertPolicy(policy: QueuePolicy): void {
     if (env.producerBinding !== 'MPESA_INBOX') {
       throw new Error(`INV-03: ${envName} producer binding must be MPESA_INBOX`)
     }
+    if (env.smsProducerBinding !== 'SMS_OUTBOX') {
+      throw new Error(`INV-03: ${envName} SMS producer binding must be SMS_OUTBOX`)
+    }
     if (env.inbox === env.deadLetterQueue) {
       throw new Error(`INV-03: ${envName} inbox and dead letter queue must differ`)
     }
+    if (env.smsOutbox === env.smsDeadLetterQueue) {
+      throw new Error(`INV-03: ${envName} SMS outbox and dead letter queue must differ`)
+    }
     declared.add(env.inbox)
     declared.add(env.deadLetterQueue)
+    declared.add(env.smsOutbox)
+    declared.add(env.smsDeadLetterQueue)
   }
 
   const allowed = new Set(policy.allowedQueueNames)
@@ -345,8 +395,10 @@ function assertBucket(blocks: TomlBlock[], header: string): string {
 
 function assertConsumer(blocks: TomlBlock[], header: string, queues: EnvironmentQueues): void {
   const matches = blocks.filter((block) => block.header === header)
-  if (matches.length !== 2) {
-    throw new Error(`INV-03: expected inbox and DLQ consumers under [[${header}]]`)
+  if (matches.length !== 4) {
+    throw new Error(
+      `INV-03: expected inbox, inbox DLQ, SMS outbox, and SMS DLQ consumers under [[${header}]]`,
+    )
   }
   const byQueue = new Map(matches.map((block) => [block.values.queue, block.values]))
 
@@ -378,16 +430,53 @@ function assertConsumer(blocks: TomlBlock[], header: string, queues: Environment
   if (dlq.dead_letter_queue !== undefined) {
     throw new Error(`INV-03: [[${header}]] ${queues.deadLetterQueue} must not declare a nested dead_letter_queue`)
   }
+
+  const sms = byQueue.get(queues.smsOutbox)
+  if (!sms) {
+    throw new Error(`INV-03: missing [[${header}]] for ${queues.smsOutbox}`)
+  }
+  if (sms.max_retries !== '100') {
+    throw new Error(`INV-03: [[${header}]] ${queues.smsOutbox} max_retries must be 100`)
+  }
+  if (sms.dead_letter_queue !== queues.smsDeadLetterQueue) {
+    throw new Error(
+      `INV-03: [[${header}]] ${queues.smsOutbox} dead_letter_queue must be ${queues.smsDeadLetterQueue}`,
+    )
+  }
+  if (sms.max_batch_size !== '10') {
+    throw new Error(`INV-03: [[${header}]] ${queues.smsOutbox} max_batch_size must be 10`)
+  }
+
+  const smsDlq = byQueue.get(queues.smsDeadLetterQueue)
+  if (!smsDlq) {
+    throw new Error(`INV-03: missing [[${header}]] for ${queues.smsDeadLetterQueue}`)
+  }
+  if (smsDlq.max_retries !== '100') {
+    throw new Error(`INV-03: [[${header}]] ${queues.smsDeadLetterQueue} max_retries must be 100`)
+  }
+  if (smsDlq.max_batch_size !== '10') {
+    throw new Error(`INV-03: [[${header}]] ${queues.smsDeadLetterQueue} max_batch_size must be 10`)
+  }
+  if (smsDlq.dead_letter_queue !== undefined) {
+    throw new Error(
+      `INV-03: [[${header}]] ${queues.smsDeadLetterQueue} must not declare a nested dead_letter_queue`,
+    )
+  }
 }
 
 function assertProducer(blocks: TomlBlock[], header: string, queues: EnvironmentQueues): void {
   const matches = blocks.filter((block) => block.header === header)
-  if (matches.length !== 1) {
-    throw new Error(`INV-03: expected one [[${header}]]`)
+  if (matches.length !== 2) {
+    throw new Error(`INV-03: expected MPESA_INBOX and SMS_OUTBOX producers under [[${header}]]`)
   }
-  const values = matches[0]?.values
-  if (!values || values.queue !== queues.inbox || values.binding !== 'MPESA_INBOX') {
+  const byBinding = new Map(matches.map((block) => [block.values.binding, block.values]))
+  const mpesa = byBinding.get('MPESA_INBOX')
+  if (!mpesa || mpesa.queue !== queues.inbox) {
     throw new Error(`INV-03: [[${header}]] must produce to ${queues.inbox} as MPESA_INBOX`)
+  }
+  const sms = byBinding.get('SMS_OUTBOX')
+  if (!sms || sms.queue !== queues.smsOutbox) {
+    throw new Error(`INV-03: [[${header}]] must produce to ${queues.smsOutbox} as SMS_OUTBOX`)
   }
 }
 

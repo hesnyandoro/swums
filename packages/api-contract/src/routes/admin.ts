@@ -1178,7 +1178,27 @@ export const listDisconnectionsRoute = createRoute({
   ),
 })
 
-// --- Reconciliation / statements ---
+// --- Reconciliation / statements (B2.04 / INV-13) ---
+
+export const listStatementsRoute = createRoute({
+  method: 'get',
+  path: '/admin/statements',
+  operationId: 'listStatements',
+  summary: 'Lists imported Paybill statements and their covered_through dates (INV-13).',
+  tags,
+  'x-swums-owner': 'B2.04',
+  security: security.staff,
+  request: { query: PageQuerySchema },
+  responses: responses(
+    {
+      200: json(pageOf(StatementImportSchema, 'StatementImportPage'), 'Statements.', {
+        items: [statementExample],
+        next_cursor: null,
+      }),
+    },
+    staffErrors,
+  ),
+})
 
 export const importStatementRoute = createRoute({
   method: 'post',
@@ -1363,6 +1383,11 @@ export const createManualNoticesRoute = createRoute({
           kind: ManualNoticeKindSchema,
           period: BillingPeriodSchema,
           note: z.string().max(500).optional(),
+          /**
+           * Optional. Must not be before server "now" (INV-14: cannot back-date).
+           * Stored recorded_at is always the server clock; a past value is rejected.
+           */
+          recorded_at: TimestampSchema.optional(),
         })
         .openapi('ManualNoticesBody'),
       { account_ids: [ids.account], kind: 'BILL', period: '2026-12' },
@@ -1391,6 +1416,8 @@ export const createManualNoticesRoute = createRoute({
         },
       ),
     },
+    notFound,
+    conflict('MANUAL notice already exists for this account, period, and kind.'),
     staffErrors,
   ),
 })
@@ -1679,6 +1706,7 @@ export const adminRoutes = [
   listLateFeesRoute,
   runLateFeeJobRoute,
   listDisconnectionsRoute,
+  listStatementsRoute,
   importStatementRoute,
   getReconciliationRoute,
   listDeadLettersRoute,

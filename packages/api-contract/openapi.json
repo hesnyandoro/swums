@@ -3105,6 +3105,27 @@
           "proof"
         ]
       },
+      "StatementImportPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementImport"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
       "StatementImport": {
         "type": "object",
         "properties": {
@@ -3235,7 +3256,8 @@
         "type": "string",
         "enum": [
           "STATEMENT_ONLY",
-          "PAYMENT_ONLY"
+          "PAYMENT_ONLY",
+          "AMOUNT_MISMATCH"
         ]
       },
       "DeadLetterPage": {
@@ -3410,6 +3432,9 @@
           "note": {
             "type": "string",
             "maxLength": 500
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp"
           }
         },
         "required": [
@@ -10954,6 +10979,118 @@
         }
       }
     },
+    "/admin/statements": {
+      "get": {
+        "operationId": "listStatements",
+        "summary": "Lists imported Paybill statements and their covered_through dates (INV-13).",
+        "tags": [
+          "admin"
+        ],
+        "x-swums-owner": "B2.04",
+        "security": [
+          {
+            "cfAccess": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "example": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statements.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "items": [
+                    {
+                      "id": "f3000000-0000-4000-8000-000000000001",
+                      "imported_at": "2027-01-16T08:00:00+03:00",
+                      "imported_by": "clerk@example.com",
+                      "covered_through": "2027-01-15",
+                      "row_count": 12,
+                      "difference_count": 0
+                    }
+                  ],
+                  "next_cursor": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/StatementImportPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing or invalid Access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "NOT_IMPLEMENTED: the contract route exists but its work item has not landed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE or SERVICE_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/statements/import": {
       "post": {
         "operationId": "importStatement",
@@ -11758,6 +11895,26 @@
           },
           "403": {
             "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MANUAL notice already exists for this account, period, and kind.",
             "content": {
               "application/json": {
                 "schema": {

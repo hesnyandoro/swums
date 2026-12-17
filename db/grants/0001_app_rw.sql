@@ -26,8 +26,12 @@ GRANT SELECT, INSERT, UPDATE ON
   late_fees,
   notes,
   notifications,
-  heartbeat
+  heartbeat,
+  statement_imports
 TO app_rw;
+
+-- Statement CSV rows are written once per import (B2.04); never rewritten.
+GRANT SELECT, INSERT ON statement_rows TO app_rw;
 
 -- Draft tariffs are edited and deleted freely; tariffs_guard and tariff_slabs_guard make
 -- published versions immutable. Invoice DRAFT rows are insertable; POSTED immutability is

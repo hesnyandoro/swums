@@ -39,13 +39,19 @@ describe('route shells', () => {
     unmount()
 
     renderEntry(adminRoutes, '/admin', '/admin')
-    expect(screen.getByRole('heading', { name: 'SWUMS staff' })).toBeInTheDocument()
-    expect(screen.getByText(/Staff console/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'SWUMS Admin' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Billing run' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('H12')).toBeInTheDocument())
+    expect(screen.getAllByText('KSh 3,370').length).toBeGreaterThan(0)
 
     cleanup()
     renderEntry(readRoutes, '/read', '/read')
-    expect(screen.getByRole('heading', { name: 'SWUMS reader' })).toBeInTheDocument()
-    expect(screen.getByText(/service worker is registered only on this entry/)).toBeInTheDocument()
+    // The loading shell renders the same heading, then replaces that node.
+    // Wait until the unsupported-browser copy and the heading are on screen together.
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'SWUMS reader' })).toBeInTheDocument()
+      expect(screen.getByText(/Chrome on Android/)).toBeInTheDocument()
+    })
   })
 
   it('switches the portal shell between en-KE and sw-KE', async () => {
