@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import {
   BillingPeriodSchema,
+  AccountNumberSchema,
   BooleanQuerySchema,
   DateRangeQuerySchema,
   DateSchema,
@@ -14,9 +15,12 @@ import {
 import {
   ApprovalStatusSchema,
   CorrectionKindSchema,
+  CustomerCategorySchema,
   DataRightsKindSchema,
   ManualNoticeKindSchema,
   ManualPaymentMethodSchema,
+  PaymentMethodSchema,
+  PaymentStatusSchema,
   ReadingReviewActionSchema,
   ReportIdSchema,
   StaffRoleSchema,
@@ -194,10 +198,40 @@ const reportExample = {
   generated_at: '2027-01-14T12:00:00+03:00',
   columns: [
     { key: 'day', label: 'Day' },
-    { key: 'amount_kes', label: 'Collected (KES)' },
+    { key: 'channel', label: 'Channel' },
+    { key: 'payment_count', label: 'Count' },
+    { key: 'total_kes', label: 'Collected (KES)' },
   ],
-  rows: [{ day: '2027-01-14', amount_kes: '3370' }],
+  rows: [{ day: '2027-01-14', channel: 'PAYBILL', payment_count: '2', total_kes: '3370' }],
 }
+
+/** Shared filters for the five launch reports (B3.02). Unused filters are ignored per report. */
+export const ReportQuerySchema = DateRangeQuerySchema.extend({
+  method: PaymentMethodSchema.optional().openapi({
+    description: 'Payment channel filter (collections / unmatched). PAYBILL, STK_PUSH, CASH, BANK, TILL.',
+  }),
+  status: PaymentStatusSchema.optional().openapi({
+    description: 'Payment status filter for unmatched-payments (UNMATCHED includes INTENT_MISMATCH).',
+  }),
+  tab: z.enum(['all', 'disconnection']).optional().openapi({
+    description: 'aged-debtors: disconnection = only §7.2-eligible accounts.',
+  }),
+  disconnection_eligible: BooleanQuerySchema.optional().openapi({
+    description: 'aged-debtors: when true, same as tab=disconnection.',
+  }),
+  period: BillingPeriodSchema.optional().openapi({
+    description: 'Single billing period YYYY-MM (consumption / revenue).',
+  }),
+  from_period: BillingPeriodSchema.optional().openapi({
+    description: 'Inclusive start billing period YYYY-MM.',
+  }),
+  to_period: BillingPeriodSchema.optional().openapi({
+    description: 'Inclusive end billing period YYYY-MM.',
+  }),
+  account_number: AccountNumberSchema.optional(),
+  meter_serial: z.string().trim().min(1).max(64).optional(),
+  customer_category: CustomerCategorySchema.optional(),
+}).openapi('ReportQuery')
 
 const importPreviewExample = {
   import_id: ids.accountImport,
@@ -1634,13 +1668,14 @@ export const getReportRoute = createRoute({
   method: 'get',
   path: '/admin/reports/{report}',
   operationId: 'getReport',
-  summary: 'One of the five launch reports as JSON. Columns pending report definitions (D11).',
+  summary:
+    'One of the five launch reports as JSON (collections-by-day, aged-debtors, unmatched-payments, consumption-by-meter, revenue-vs-collection).',
   tags,
   'x-swums-owner': 'B3.02',
   security: security.staff,
   request: {
     params: z.object({ report: ReportIdSchema }),
-    query: DateRangeQuerySchema,
+    query: ReportQuerySchema,
   },
   responses: responses(
     { 200: json(ReportSchema, 'JSON rows.', reportExample) },
@@ -1653,16 +1688,21 @@ export const getReportCsvRoute = createRoute({
   method: 'get',
   path: '/admin/reports/{report}/csv',
   operationId: 'getReportCsv',
-  summary: 'Plain CSV download of the same report (spec §2.2).',
+  summary: 'Plain CSV download of the same report (spec §2.2). RFC 4180 with formula-injection neutralization.',
   tags,
   'x-swums-owner': 'B3.02',
   security: security.staff,
   request: {
     params: z.object({ report: ReportIdSchema }),
-    query: DateRangeQuerySchema,
+    query: ReportQuerySchema,
   },
   responses: responses(
-    { 200: csv('CSV download.', 'day,amount_kes\n2027-01-14,3370\n') },
+    {
+      200: csv(
+        'CSV download (text/csv; charset=utf-8, Content-Disposition attachment).',
+        'day,channel,payment_count,total_kes\r\n2027-01-14,PAYBILL,2,3370\r\n',
+      ),
+    },
     notFound,
     staffErrors,
   ),
