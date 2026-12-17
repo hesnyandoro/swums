@@ -62,6 +62,7 @@ describe('invariant traceability', () => {
         { path: 'tests/notifications-b202.test.ts', text: 'INV-15 outbox idempotency' },
         { path: 'tests/auth-iat.test.ts', text: 'INV-16 pure iat check' },
         { path: 'tests/auth-principal.test.ts', text: 'INV-17 principals never cross' },
+        { path: 'tests/auth-hooks-b205.test.ts', text: 'INV-16 / INV-17 end-to-end' },
         { path: 'tests/reconciliation-inv13.test.ts', text: 'INV-13 Paybill reconciliation scope' },
         { path: 'tests/readings-inv19.test.ts', text: 'INV-19 Idempotency-Key readings' },
         { path: 'tests/billing-run-inv18.test.ts', text: 'INV-18 billing run dump-gate' },
