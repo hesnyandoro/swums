@@ -12,6 +12,10 @@ Traceability catalog for the consolidated build plan, Section 6. CI checks that 
 
 `INV-05` and `INV-06` are implemented by B1.08 in `db/migrations/` (Schema B) and tagged in `tests/schema-b.test.ts`: `app_rw` has INSERT/SELECT only on ledger, allocations and payment corrections; append-only triggers block UPDATE/DELETE; posted invoices and lines are immutable by trigger; `InvoiceLine.amount_kes` is `NUMERIC(14,3)` so §11 water/rounding lines store exactly; ADJUSTMENT, DEPOSIT_OFFSET and REFUND ledger inserts fail; deposit stays 0.
 
+`INV-16` is implemented for the pure `iat` check by B1.10 in `apps/api/src/auth/iat-check.ts` and tagged in `tests/auth-iat.test.ts` (and the portal middleware path in `tests/auth-principal.test.ts`): reject only when `iat < floor(epoch_seconds(linked_at)) − 2`. The end-to-end unlink/relink database test and `signOut({scope:'others'})` order remain B3.01 / F3.4.
+
+`INV-17` is implemented by B1.10 in `apps/api/src/auth/middleware.ts` and `ownership.ts`, tagged in `tests/auth-principal.test.ts`: staff routes accept only the Access token, `/portal/*` accepts only the Supabase token, and object-level ownership returns 404/403 for another customer's resource.
+
 Every other invariant is pending its owning item.
 
 | ID | Status | Owning item | Invariant |
@@ -31,8 +35,8 @@ Every other invariant is pending its owning item.
 | INV-13 | pending | B2.04 | Reconciliation covers PAYBILL and STK_PUSH only. CASH, BANK, and TILL are never differences. covered_through is stored per import. |
 | INV-14 | pending | B2.03 | delivered_at is set by the delivery-report HTTP handler on the first final Success and is never overwritten. |
 | INV-15 | pending | B2.02 | Notification idempotency: bills and reminders unique per account and period; receipts unique per payment. The sweeper re-enqueues PENDING after 15 minutes. |
-| INV-16 | pending | B1.10 | Linking requires signOut of other sessions first. The Worker rejects a token only when iat is below floor(linked_at) minus 2 seconds. |
-| INV-17 | pending | B1.10 | Staff routes accept only the Access token. /portal/* accepts only the Supabase token. Object-level checks on every portal call. |
+| INV-16 | implemented | B1.10 | Pure iat check: reject only when iat is below floor(linked_at) minus 2 seconds. Link/unlink and client signOut order remain B3.01 / F3.4. |
+| INV-17 | implemented | B1.10 | Staff routes accept only the Access token. /portal/* accepts only the Supabase token. Object-level checks on every portal call. |
 | INV-18 | pending | B2.06 | One non-cancelled billing run per period. Posting is one transaction per account and is blocked without a fresh dump. |
 | INV-19 | pending | B2.01 | Reading ingestion upserts on Idempotency-Key. A second reading is DUPLICATE. A locked period returns PERIOD_LOCKED. The server recomputes consumption. |
 | INV-20 | pending | B2.09 | The disconnection list is a query: a late invoice still unpaid, with notice proof. Unpaid late fees or debit notes alone do not list an account. |
