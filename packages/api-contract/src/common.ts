@@ -41,6 +41,21 @@ export const PhoneSchema = z
   .regex(/^\+254[0-9]{9}$/)
   .openapi('Phone', { example: '+254700000001' })
 
+/**
+ * STK Push phone input (Decision D6): any valid Kenyan MSISDN form.
+ * The Worker normalises to +254[17]XXXXXXXX before Daraja and intent insert.
+ */
+export const KenyaMsisdnInputSchema = z
+  .string()
+  .trim()
+  .min(9)
+  .max(16)
+  .openapi('KenyaMsisdnInput', {
+    description:
+      'Kenyan MSISDN as 07…, 01…, 254…, or +254… (D6). Server normalises to +254[17]XXXXXXXX.',
+    example: '0700000001',
+  })
+
 /** House / account number printed on the bill; matched trimmed and upper-cased (spec §5.3). */
 export const AccountNumberSchema = z
   .string()

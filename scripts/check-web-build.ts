@@ -124,6 +124,18 @@ const css = walk(dist)
 if (!css.toLowerCase().includes('#0b5fa5')) fail('built CSS is missing the primary token #0b5fa5')
 if (!css.toLowerCase().includes('#08467d')) fail('built CSS is missing the field-mode primary #08467d')
 
+const distFiles = walk(dist)
+if (distFiles.some((file) => file.endsWith('/dev/index.html'))) {
+  fail('production dist includes the dev component gallery HTML')
+}
+const bundledJs = distFiles
+  .filter((file) => file.endsWith('.js'))
+  .map((file) => readFileSync(file, 'utf8'))
+  .join('\n')
+if (bundledJs.includes('swums-ui-gallery')) {
+  fail('production JS includes the dev component gallery')
+}
+
 const workerFiles = walk(dist).filter((file) => /\/(sw|workbox-).*\.js$/.test(file))
 console.log('Reader service worker (not loaded by / or /admin):')
 for (const file of workerFiles) {

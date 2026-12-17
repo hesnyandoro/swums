@@ -7,11 +7,11 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const root = dirname(fileURLToPath(import.meta.url))
 
-/** Directory indexes are /admin/ and /read/. Redirect the slash-less paths so the router basename and the reader service-worker scope match the document URL. */
+/** Directory indexes are /admin/, /read/, and the dev-only gallery at /dev/. Redirect the slash-less paths so the router basename and the reader service-worker scope match the document URL. */
 function redirectDirectoryEntries(): Plugin {
   const redirect: Connect.NextHandleFunction = (req, res, next) => {
     const url = req.url?.split('?')[0]
-    if (url === '/admin' || url === '/read') {
+    if (url === '/admin' || url === '/read' || url === '/dev') {
       res.statusCode = 302
       res.setHeader('Location', `${url}/`)
       res.end()
@@ -51,6 +51,7 @@ export default defineConfig({
           'index.html',
           'admin/**',
           'mockServiceWorker.js',
+          'dev/**',
           'assets/portal-*',
           'assets/admin-*',
         ],
@@ -69,6 +70,8 @@ export default defineConfig({
         admin: resolve(root, 'admin/index.html'),
         read: resolve(root, 'read/index.html'),
       },
+      // The component gallery HTML under dev/ is served by `vite` only.
+      // It is not a production input, so it cannot land in these bundles.
       output: {
         entryFileNames: 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/chunk-[name]-[hash].js',

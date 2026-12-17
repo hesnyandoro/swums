@@ -17,18 +17,23 @@ import {
 } from './auth'
 import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
+import { createClock } from './clock'
 import {
   callbackImplementations,
+  createDarajaStkClient,
   handleMpesaInbox,
   handleMpesaInboxDlq,
   isMpesaInbox,
   isMpesaInboxDlq,
+  runStkQueryJob,
   type MpesaInboxMessage,
 } from './modules/payments'
+import { asSqlClient, connectAppRw } from './modules/payments/db'
 import { adminCorrectionImplementations } from './routes/admin-corrections'
 import { adminPaymentImplementations } from './routes/admin-payments'
 import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
+import { stkPushImplementations } from './routes/stk-push'
 
 export type { Env }
 export {
@@ -36,6 +41,7 @@ export {
   deadLetterImplementations,
   adminPaymentImplementations,
   adminCorrectionImplementations,
+  stkPushImplementations,
 }
 export * from './auth'
 
@@ -106,12 +112,34 @@ export function createApp(options: CreateAppOptions = {}) {
       ...deadLetterImplementations,
       ...adminPaymentImplementations,
       ...adminCorrectionImplementations,
+      ...stkPushImplementations,
     ]),
   )
   return app
 }
 
 const app = createApp()
+
+async function runScheduledStkQuery(env: Env): Promise<void> {
+  const clock = createClock({
+    ENVIRONMENT: env.ENVIRONMENT,
+    ALLOW_AS_OF_CLOCK: env.ALLOW_AS_OF_CLOCK,
+    AS_OF: env.AS_OF,
+  })
+  const daraja = createDarajaStkClient(env, { now: () => clock.now() })
+  const connectionString = env.HYPERDRIVE?.connectionString
+  if (!connectionString) {
+    console.error(JSON.stringify({ event: 'stk_query.skipped', reason: 'no_hyperdrive' }))
+    return
+  }
+  const client = await connectAppRw(connectionString)
+  try {
+    const summary = await runStkQueryJob(asSqlClient(client), { clock, daraja })
+    console.info(JSON.stringify({ event: 'stk_query.completed', ...summary }))
+  } finally {
+    await client.end().catch(() => undefined)
+  }
+}
 
 export default {
   fetch: app.fetch,
@@ -135,5 +163,9 @@ export default {
     for (const message of batch.messages) {
       message.retry({ delaySeconds: 60 })
     }
+  },
+  /** B1.16: STK Query + EXPIRED sweep (cron every minute). */
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+    await runScheduledStkQuery(env)
   },
 } satisfies ExportedHandler<Env>

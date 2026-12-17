@@ -48,4 +48,19 @@ export interface Env {
    */
   SUPABASE_URL?: string
   SUPABASE_JWT_SECRET?: string
+  /**
+   * Daraja STK secrets (B1.16). Required only when PAYMENTS_MODE=daraja-sandbox.
+   * Set via `wrangler secret put` — never commit real values.
+   */
+  DARAJA_CONSUMER_KEY?: string
+  DARAJA_CONSUMER_SECRET?: string
+  DARAJA_PASSKEY?: string
+  DARAJA_SHORTCODE?: string
+  /** Sandbox/production Daraja host. Defaults to sandbox when unset. */
+  DARAJA_BASE_URL?: string
+  /** Absolute STK callback URL registered with Daraja (includes path token). */
+  DARAJA_STK_CALLBACK_URL?: string
+  /** Test-only as-of override (refused in production by createClock + check:clock). */
+  ALLOW_AS_OF_CLOCK?: string
+  AS_OF?: string
 }

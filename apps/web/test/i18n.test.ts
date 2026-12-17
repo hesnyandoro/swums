@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatKes, formatNairobi, plural, translate } from '../src/i18n'
+import { formatKes, formatMoney, formatNairobi, plural, translate } from '../src/i18n'
 
 const nairobiEvening = new Date('2026-12-17T21:03:00.000Z')
 
@@ -8,6 +8,8 @@ describe('i18n shell', () => {
     expect(formatKes(3370, 'en-KE')).toBe('KSh 3,370')
     expect(formatKes('3370', 'sw-KE')).toBe('KSh 3,370')
     expect(formatKes(3370, 'en-KE')).not.toMatch(/\u00a0/)
+    expect(formatMoney('720.14', 'en-KE', 2)).toBe('KSh 720.14')
+    expect(formatMoney(3370, 'sw-KE')).toBe('KSh 3,370')
   })
 
   it('formats that instant in Africa/Nairobi, not UTC', () => {
