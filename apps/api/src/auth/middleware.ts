@@ -7,6 +7,7 @@ import {
   type StaffRole,
 } from '@swums/api-contract'
 import { createMiddleware } from 'hono/factory'
+import { isResidentSignInEnabled } from '../modules/auth/resident-signin'
 import type { AccessJwtVerifier } from './access-jwt'
 import type { CustomerAuth, CustomerLinkLookup } from './customer-auth'
 import { bearerToken } from './http'
@@ -33,6 +34,11 @@ export interface AuthServices {
    * is rejected even before customer verification.
    */
   accessIssuer: string
+  /**
+   * RESIDENT_SIGNIN_ENABLED (spec §9.1). Portal only — staff Access is never gated.
+   * Defaults to false when unset so Phase 1 stays closed.
+   */
+  residentSignInEnabled?: boolean
 }
 
 function staffError(code: 'UNAUTHENTICATED' | 'FORBIDDEN', message: string) {
@@ -123,6 +129,16 @@ export function createStaffAuthMiddleware(services: AuthServices) {
  */
 export function createPortalAuthMiddleware(services: AuthServices) {
   return createMiddleware<{ Variables: AuthVariables }>(async (c, next) => {
+    // Kill switch: never blocks staff Access (INV-17 staff path is separate).
+    const enabled =
+      services.residentSignInEnabled ??
+      isResidentSignInEnabled(
+        (c.env as { RESIDENT_SIGNIN_ENABLED?: string } | undefined)?.RESIDENT_SIGNIN_ENABLED,
+      )
+    if (!enabled) {
+      return portalError('SIGNIN_DISABLED', 'Resident sign-in is not available')
+    }
+
     // INV-17: /portal/* is never behind Access; any Access assertion is a cross-token.
     if (c.req.header('cf-access-jwt-assertion')) {
       return portalError('UNAUTHENTICATED', 'Staff tokens are not accepted on portal routes')

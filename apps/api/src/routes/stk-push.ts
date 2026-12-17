@@ -21,6 +21,11 @@ import {
 } from '../auth'
 import { createClock } from '../clock'
 import type { Env } from '../env'
+import {
+  enforceStkInitiateRateLimits,
+  type RateLimitKv,
+} from '../lib/rate-limit'
+import { resolveClientIp } from '../modules/auth/hooks'
 import type { SqlClient } from '../modules/ledger/types'
 import { asSqlClient, connectAppRw } from '../modules/payments/db'
 import {
@@ -38,6 +43,11 @@ export type StkRouteDeps = {
   withSql?: <T>(env: Env, work: (client: SqlClient) => Promise<T>) => Promise<T>
   resolveDeps?: (env: Env) => StkPushDeps
   defaultPhoneForCustomer?: (env: Env, customerId: string, client: SqlClient) => Promise<string>
+  /**
+   * Optional KV for B2.05 initiate ceilings. When omitted and env has no
+   * RATE_LIMIT_KV, the B1.16 open-prompt DB gate alone applies (existing tests).
+   */
+  rateLimitKv?: RateLimitKv
 }
 
 async function defaultWithSql<T>(env: Env, work: (client: SqlClient) => Promise<T>): Promise<T> {
@@ -83,6 +93,23 @@ export function createStkPushImplementations(
     try {
       const clock = createClock({ ENVIRONMENT: env.ENVIRONMENT })
       const deps = routeDeps.resolveDeps?.(env) ?? resolveStkPushDeps(env, { clock })
+
+      const kv = routeDeps.rateLimitKv ?? env.RATE_LIMIT_KV
+      if (kv) {
+        const limited = await enforceStkInitiateRateLimits({
+          kv,
+          accountId,
+          ip: resolveClientIp(c.req.raw.headers),
+          clock,
+        })
+        if (!limited.allowed) {
+          c.header('Retry-After', String(limited.retryAfterSeconds))
+          return c.json(
+            errorEnvelope('RATE_LIMITED', 'Too many STK Push attempts. Try again later.'),
+            errorStatus('RATE_LIMITED'),
+          )
+        }
+      }
 
       const api = await withSql(env, async (client) => {
         const ownershipRow = await client.query<{
