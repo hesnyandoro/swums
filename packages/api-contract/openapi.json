@@ -1272,22 +1272,29 @@
         "type": "object",
         "properties": {
           "amount_kes": {
-            "$ref": "#/components/schemas/WholeShillings"
-          },
-          "phone": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Phone"
+                "$ref": "#/components/schemas/WholeShillings"
               },
               {
-                "description": "Defaults to the verified sign-in phone."
+                "description": "Whole shillings to charge. D6: may be a custom or partial amount (must be > 0)."
               }
             ]
+          },
+          "phone": {
+            "$ref": "#/components/schemas/KenyaMsisdnInput"
           }
         },
         "required": [
           "amount_kes"
         ]
+      },
+      "KenyaMsisdnInput": {
+        "type": "string",
+        "minLength": 9,
+        "maxLength": 16,
+        "description": "Phone that receives the PIN prompt (D6: any valid Kenyan MSISDN). Defaults to the verified sign-in phone.",
+        "example": "0700000001"
       },
       "AdminMe": {
         "type": "object",
@@ -5984,7 +5991,7 @@
     "/portal/accounts/{accountId}/stk-push": {
       "post": {
         "operationId": "createStkPush",
-        "summary": "Start an M-Pesa STK Push. The intent is created before Daraja is called; poll the intent, never decide success on the client (spec §5.3). Custom amount and other phone are pending decision D6.",
+        "summary": "Start an M-Pesa STK Push. Intent is created before Daraja; poll the intent (spec §5.3). D6: custom/partial amounts and any valid Kenyan phone are allowed; callback mismatches against the intent stay INTENT_MISMATCH.",
         "tags": [
           "portal"
         ],
@@ -6009,7 +6016,8 @@
           "content": {
             "application/json": {
               "example": {
-                "amount_kes": "3370"
+                "amount_kes": "500",
+                "phone": "0712345678"
               },
               "schema": {
                 "$ref": "#/components/schemas/StkPushBody"

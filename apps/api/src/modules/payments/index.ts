@@ -4,6 +4,58 @@ export {
   darajaStkImplementation,
 } from './callbacks'
 export {
+  createDarajaStkClient,
+  DarajaClientError,
+  FakeDarajaStkClient,
+  HttpDarajaStkClient,
+  isDarajaStillPending,
+  mapDarajaResultToIntentStatus,
+  nairobiTimestamp,
+  resolveStkCallbackUrl,
+  type DarajaEnv,
+  type DarajaStkClient,
+  type DarajaStkPushRequest,
+  type DarajaStkPushResult,
+  type DarajaStkQueryRequest,
+  type DarajaStkQueryResult,
+  type FakeDarajaStkOptions,
+  type HttpDarajaConfig,
+  type PaymentsMode,
+} from './daraja-client'
+export {
+  InvalidKenyaMsisdnError,
+  isCanonicalKenyaMsisdn,
+  kenyaMsisdnToDaraja,
+  normalizeKenyaMsisdn,
+} from './phone'
+export {
+  initiateStkPush,
+  loadPaymentIntent,
+  loadPaymentIntentForCustomer,
+  paymentIntentDisplay,
+  resolveStkPushDeps,
+  STK_INTENT_TTL_MS,
+  STK_QUERY_FIRST_AFTER_MS,
+  STK_QUERY_RETRY_AFTER_MS,
+  StkPushError,
+  toOffsetIso,
+  toPaymentIntentApi,
+  type InitiateStkPushInput,
+  type InitiateStkPushResult,
+  type IntentStatus,
+  type PaymentIntentApi,
+  type PaymentIntentRow,
+  type StkPushDeps,
+} from './stk-push'
+export {
+  dueQueryAttempts,
+  listStkQueryCandidates,
+  processStkQueryIntent,
+  runStkQueryJob,
+  type StkQueryJobDeps,
+  type StkQueryJobSummary,
+} from './stk-query-job'
+export {
   DEAD_LETTER_HANDLED_PREFIX,
   DEAD_LETTER_PREFIX,
   DEAD_LETTER_QUEUE_NAME,
@@ -46,6 +98,7 @@ export {
 } from './inbox-consumer'
 export {
   ingestParsedPayment,
+  stkIntentStatusFromResultCode,
   type IngestHooks,
   type IngestOutcome,
 } from './ingest'
