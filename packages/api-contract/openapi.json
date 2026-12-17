@@ -7493,10 +7493,7 @@
           },
           {
             "schema": {
-              "type": [
-                "boolean",
-                "null"
-              ]
+              "type": "boolean"
             },
             "required": false,
             "name": "flagged",
@@ -9562,10 +9559,7 @@
           },
           {
             "schema": {
-              "type": [
-                "boolean",
-                "null"
-              ],
+              "type": "boolean",
               "description": "Unmatched queue Dismissed filter."
             },
             "required": false,
@@ -9759,6 +9753,16 @@
           },
           "404": {
             "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "transaction_ref already used by a different payment.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10019,6 +10023,16 @@
           },
           "404": {
             "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already dismissed, or not UNMATCHED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11159,10 +11173,7 @@
           },
           {
             "schema": {
-              "type": [
-                "boolean",
-                "null"
-              ]
+              "type": "boolean"
             },
             "required": false,
             "name": "open_only",

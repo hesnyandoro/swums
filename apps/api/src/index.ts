@@ -2,14 +2,18 @@
 
 import { createContractApp } from '@swums/api-contract'
 import { Hono } from 'hono'
+import { createMiddleware } from 'hono/factory'
 import {
   createPortalAuthMiddleware,
   createStaffAuthMiddleware,
+  getStaffPrincipal,
   requirePermission,
   resolveAuthServices,
+  roleHasPermission,
   type AuthServices,
   type AuthVariables,
   type CreateAuthServicesOptions,
+  type Permission,
 } from './auth'
 import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
@@ -25,12 +29,18 @@ import {
   type MpesaInboxMessage,
 } from './modules/payments'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
+import { adminPaymentImplementations } from './routes/admin-payments'
 import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
 import { stkPushImplementations } from './routes/stk-push'
 
 export type { Env }
-export { meImplementations, deadLetterImplementations, stkPushImplementations }
+export {
+  meImplementations,
+  deadLetterImplementations,
+  adminPaymentImplementations,
+  stkPushImplementations,
+}
 export * from './auth'
 
 export interface CreateAppOptions extends CreateAuthServicesOptions {
@@ -65,6 +75,23 @@ export function createApp(options: CreateAppOptions = {}) {
     // B1.14: dead-letter list / replay / dismiss need dead_letters:manage (ADMIN).
     app.use('/admin/dead-letters', requirePermission('dead_letters:manage'))
     app.use('/admin/dead-letters/*', requirePermission('dead_letters:manage'))
+    // B1.15: unmatched assign/dismiss vs manual CASH/BANK vs list (distinct permissions).
+    app.use('/admin/payments/*/assign', requirePermission('payments:assign'))
+    app.use('/admin/payments/*/dismiss', requirePermission('payments:assign'))
+    app.use(
+      '/admin/payments',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        const permission: Permission = c.req.method === 'POST' ? 'payments:write' : 'payments:read'
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, permission)) {
+          return new Response(
+            JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' } }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
     app.use('/read/api/*', staffAuth)
     app.use('/read/api/*', requirePermission('reader:sync'))
     app.use('/portal/*', portalAuth)
@@ -76,6 +103,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...meImplementations,
       ...callbackImplementations,
       ...deadLetterImplementations,
+      ...adminPaymentImplementations,
       ...stkPushImplementations,
     ]),
   )

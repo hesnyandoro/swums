@@ -103,6 +103,21 @@ export {
   type IngestOutcome,
 } from './ingest'
 export {
+  assignUnmatchedPayment,
+  createManualPayment,
+  dismissUnmatchedPayment,
+  formatTimestamp,
+  listPayments,
+  PaymentsOpsError,
+  toWholeShillings,
+  withPaymentsTransaction,
+  type ListPaymentsQuery,
+  type ListPaymentsResult,
+  type ManualPaymentInput,
+  type ManualPaymentResult,
+  type PaymentDto,
+} from './payments-ops'
+export {
   normalizeAccountRef,
   normalizeMpesaPhone,
   parseC2bPayload,
