@@ -135,7 +135,9 @@ export const ReadingSchema = z
   .object({
     id: UuidSchema,
     meter_id: UuidSchema,
-    reading_value: VolumeM3Schema,
+    reading_value: VolumeM3Schema.nullable().openapi({
+      description: 'Null only when exception_code is NO_ACCESS or METER_FAULTY (spec §4). Up to 3 decimals (D5).',
+    }),
     reading_date: DateSchema,
     round_date: DateSchema.nullable().openapi({
       description: 'The 25th of the round. Set automatically for the 22nd–28th; otherwise null until the admin assigns it.',
@@ -578,7 +580,9 @@ export type Account = z.infer<typeof AccountSchema>
 export type AccountDetail = z.infer<typeof AccountDetailSchema>
 export type Meter = z.infer<typeof MeterSchema>
 export type Reading = z.infer<typeof ReadingSchema>
+export type ReadingFlag = z.infer<typeof ReadingFlagSchema>
 export type ReaderRoute = z.infer<typeof ReaderRouteSchema>
+export type ImportPreview = z.infer<typeof ImportPreviewSchema>
 export type Tariff = z.infer<typeof TariffSchema>
 export type BillingSettings = z.infer<typeof BillingSettingsSchema>
 export type BillingRun = z.infer<typeof BillingRunSchema>

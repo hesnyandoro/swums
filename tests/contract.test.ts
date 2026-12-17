@@ -22,6 +22,7 @@ import { callbackImplementations } from '../apps/api/src/modules/payments'
 import { adminPaymentImplementations } from '../apps/api/src/routes/admin-payments'
 import { deadLetterImplementations } from '../apps/api/src/routes/dead-letters'
 import { meImplementations } from '../apps/api/src/routes/me'
+import { readingsImplementations } from '../apps/api/src/routes/readings'
 import { stkPushImplementations } from '../apps/api/src/routes/stk-push'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -33,6 +34,7 @@ const landedImplementations = [
   ...deadLetterImplementations,
   ...adminPaymentImplementations,
   ...stkPushImplementations,
+  ...readingsImplementations,
 ]
 
 describe('health and OpenAPI', () => {
@@ -84,6 +86,14 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('createManualPayment')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('createStkPush')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getPortalPaymentIntent')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getReaderRoute')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('submitReading')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listReaderReadings')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createReadingPhotoUpload')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listAdminReadings')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('reviewReading')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createAdminReading')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('importReadings')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
@@ -105,7 +115,6 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /admin/late-fees (B2.09)",
         "GET /admin/meters (B3.03)",
         "GET /admin/notifications (B2.02)",
-        "GET /admin/readings (B2.01)",
         "GET /admin/reports/{report} (B3.02)",
         "GET /admin/reports/{report}/csv (B3.02)",
         "GET /admin/statements/{id}/reconciliation (B2.04)",
@@ -118,8 +127,6 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /portal/accounts/{accountId}/invoices/{invoiceId}/pdf (B3.01)",
         "GET /portal/accounts/{accountId}/payments (B3.01)",
         "GET /portal/me (B3.01)",
-        "GET /read/api/readings (B2.01)",
-        "GET /read/api/route (B2.01)",
         "GET /s/{token} (B2.08)",
         "GET /s/{token}/balance (B2.08)",
         "GET /s/{token}/pdf (B2.08)",
@@ -142,17 +149,12 @@ describe('501 stubs for unimplemented routes', () => {
         "POST /admin/late-fees/{id}/waive (B1.17)",
         "POST /admin/notifications/manual (B2.02)",
         "POST /admin/payments/{id}/corrections (B1.17)",
-        "POST /admin/readings (B2.01)",
-        "POST /admin/readings/import (B2.01)",
-        "POST /admin/readings/{id}/review (B2.01)",
         "POST /admin/statements/import (B2.04)",
         "POST /admin/tariffs/{id}/publish (B3.03)",
         "POST /cb/dlr/{token} (B2.03)",
         "POST /hooks/before-user-created (B2.05)",
         "POST /hooks/send-sms (B2.05)",
         "POST /portal/link (B3.01)",
-        "POST /read/api/readings (B2.01)",
-        "POST /read/api/readings/{readingId}/photo-upload (B2.01)",
         "PUT /admin/billing-settings (B3.03)",
       ]
     `)
