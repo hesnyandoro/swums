@@ -19,7 +19,6 @@ import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
 import { createClock } from './clock'
 import {
-  ensureDraftBillingRunForClosingPeriod,
   handlePdfOutbox,
   handlePdfOutboxDlq,
   isPdfOutbox,
