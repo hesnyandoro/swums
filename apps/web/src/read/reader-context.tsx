@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet } from 'react-router'
 import { LOCALES, LOCALE_LABELS, isLocale, useI18n } from '../i18n'
 import { Banner, SyncBar, Toast, type OutboxLabelState } from '../ui'
@@ -369,7 +369,15 @@ export function ReaderLayout({ services = defaultReaderServices() }: { services?
               connection={connection}
               onSyncNow={() => void syncNow()}
             />
-            <Outlet />
+            <Suspense
+              fallback={
+                <div className="p-4">
+                  <LoadingState label={text('loadingRoute')} />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
             {toast ? (
               <div className="fixed right-4 bottom-4 left-4 z-10 mx-auto max-w-sm">
                 <Toast onDismiss={() => setToast(null)}>{toast}</Toast>
