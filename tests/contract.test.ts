@@ -30,6 +30,7 @@ import { deadLetterImplementations } from '../apps/api/src/routes/dead-letters'
 import { meImplementations } from '../apps/api/src/routes/me'
 import { readingsImplementations } from '../apps/api/src/routes/readings'
 import { portalImplementations } from '../apps/api/src/modules/portal'
+import { signedLinkImplementations } from '../apps/api/src/routes/signed-link'
 import { stkPushImplementations } from '../apps/api/src/routes/stk-push'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -49,6 +50,7 @@ const landedImplementations = [
   ...adminBillingRunImplementations,
   ...authHookImplementations,
   ...portalImplementations,
+  ...signedLinkImplementations,
 ]
 
 describe('health and OpenAPI', () => {
@@ -133,6 +135,10 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('cancelBillingRun')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('listAdminInvoices')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getAdminInvoice')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('dispatchBillingRun')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getSignedLinkPage')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getSignedLinkBalance')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getSignedLinkPdf')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
@@ -152,12 +158,8 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /admin/reports/{report}/csv (B3.02)",
         "GET /admin/tariffs (B3.03)",
         "GET /admin/tariffs/{id} (B3.03)",
-        "GET /s/{token} (B2.08)",
-        "GET /s/{token}/balance (B2.08)",
-        "GET /s/{token}/pdf (B2.08)",
         "POST /admin/accounts/{accountId}/meter-swaps (B3.03)",
         "POST /admin/approvals/{id}/decide (B3.03)",
-        "POST /admin/billing-runs/{id}/dispatch (B2.08)",
         "POST /admin/customers/{id}/data-rights (B3.03)",
         "POST /admin/imports/accounts/confirm (B3.04)",
         "POST /admin/imports/accounts/preview (B3.04)",

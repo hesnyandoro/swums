@@ -2,6 +2,8 @@ export const INBOX_QUEUE = 'mpesa-inbox'
 export const DEAD_LETTER_QUEUE = 'mpesa-inbox-dlq'
 export const SMS_OUTBOX_QUEUE = 'sms-outbox'
 export const SMS_DEAD_LETTER_QUEUE = 'sms-outbox-dlq'
+export const PDF_OUTBOX_QUEUE = 'pdf-outbox'
+export const PDF_DEAD_LETTER_QUEUE = 'pdf-outbox-dlq'
 export const RETENTION_SECONDS = 1_209_600
 export const LOCAL_DATABASE_URL = 'postgresql://swums@127.0.0.1:5432/swums'
 export const ACCESS_TEAM_PLACEHOLDER = 'placeholder.cloudflareaccess.com'
@@ -96,6 +98,9 @@ type EnvironmentQueues = {
   smsOutbox: string
   smsDeadLetterQueue: string
   smsProducerBinding: string
+  pdfOutbox: string
+  pdfDeadLetterQueue: string
+  pdfProducerBinding: string
   maxRetries: number
   messageRetentionSeconds: number
 }
@@ -113,6 +118,13 @@ export type QueuePolicy = {
     messageRetentionSeconds: number
   }
   smsOutbox: {
+    name: string
+    producerBinding: string
+    maxRetries: number
+    deadLetterQueue: string
+    messageRetentionSeconds: number
+  }
+  pdfOutbox: {
     name: string
     producerBinding: string
     maxRetries: number
@@ -204,6 +216,8 @@ export function assertQueueConfig(toml: string, policy: QueuePolicy): void {
       queues.deadLetterQueue,
       queues.smsOutbox,
       queues.smsDeadLetterQueue,
+      queues.pdfOutbox,
+      queues.pdfDeadLetterQueue,
     )
     assertConsumer(blocks, spec.consumer, queues)
     assertProducer(blocks, spec.producer, queues)
@@ -221,7 +235,9 @@ export function assertQueueConfig(toml: string, policy: QueuePolicy): void {
     policy.environments.test.inbox === policy.environments.production.inbox ||
     policy.environments.test.deadLetterQueue === policy.environments.production.deadLetterQueue ||
     policy.environments.test.smsOutbox === policy.environments.production.smsOutbox ||
-    policy.environments.test.smsDeadLetterQueue === policy.environments.production.smsDeadLetterQueue
+    policy.environments.test.smsDeadLetterQueue === policy.environments.production.smsDeadLetterQueue ||
+    policy.environments.test.pdfOutbox === policy.environments.production.pdfOutbox ||
+    policy.environments.test.pdfDeadLetterQueue === policy.environments.production.pdfDeadLetterQueue
   ) {
     throw new Error('config: test and production must not share queues')
   }
@@ -293,11 +309,34 @@ function assertPolicy(policy: QueuePolicy): void {
   if (policy.environments.production.smsDeadLetterQueue !== SMS_DEAD_LETTER_QUEUE) {
     throw new Error(`INV-03: production SMS dead letter must be ${SMS_DEAD_LETTER_QUEUE}`)
   }
+  if (!policy.pdfOutbox || policy.pdfOutbox.name !== PDF_OUTBOX_QUEUE) {
+    throw new Error(`INV-03: pdf outbox queue must be ${PDF_OUTBOX_QUEUE}`)
+  }
+  if (policy.pdfOutbox.producerBinding !== 'PDF_OUTBOX') {
+    throw new Error('INV-03: PDF producer binding must be PDF_OUTBOX')
+  }
+  if (policy.pdfOutbox.maxRetries !== 100) {
+    throw new Error('INV-03: PDF max_retries must be 100')
+  }
+  if (policy.pdfOutbox.deadLetterQueue !== PDF_DEAD_LETTER_QUEUE) {
+    throw new Error(`INV-03: PDF dead letter queue must be ${PDF_DEAD_LETTER_QUEUE}`)
+  }
+  if (policy.pdfOutbox.messageRetentionSeconds !== RETENTION_SECONDS) {
+    throw new Error(`INV-03: PDF outbox retention must be ${RETENTION_SECONDS} seconds`)
+  }
+  if (policy.environments.production.pdfOutbox !== PDF_OUTBOX_QUEUE) {
+    throw new Error(`INV-03: production PDF outbox must be ${PDF_OUTBOX_QUEUE}`)
+  }
+  if (policy.environments.production.pdfDeadLetterQueue !== PDF_DEAD_LETTER_QUEUE) {
+    throw new Error(`INV-03: production PDF dead letter must be ${PDF_DEAD_LETTER_QUEUE}`)
+  }
   if (
     policy.environments.test.inbox === policy.environments.production.inbox ||
     policy.environments.test.deadLetterQueue === policy.environments.production.deadLetterQueue ||
     policy.environments.test.smsOutbox === policy.environments.production.smsOutbox ||
-    policy.environments.test.smsDeadLetterQueue === policy.environments.production.smsDeadLetterQueue
+    policy.environments.test.smsDeadLetterQueue === policy.environments.production.smsDeadLetterQueue ||
+    policy.environments.test.pdfOutbox === policy.environments.production.pdfOutbox ||
+    policy.environments.test.pdfDeadLetterQueue === policy.environments.production.pdfDeadLetterQueue
   ) {
     throw new Error('config: test and production must not share queues')
   }
@@ -317,16 +356,24 @@ function assertPolicy(policy: QueuePolicy): void {
     if (env.smsProducerBinding !== 'SMS_OUTBOX') {
       throw new Error(`INV-03: ${envName} SMS producer binding must be SMS_OUTBOX`)
     }
+    if (env.pdfProducerBinding !== 'PDF_OUTBOX') {
+      throw new Error(`INV-03: ${envName} PDF producer binding must be PDF_OUTBOX`)
+    }
     if (env.inbox === env.deadLetterQueue) {
       throw new Error(`INV-03: ${envName} inbox and dead letter queue must differ`)
     }
     if (env.smsOutbox === env.smsDeadLetterQueue) {
       throw new Error(`INV-03: ${envName} SMS outbox and dead letter queue must differ`)
     }
+    if (env.pdfOutbox === env.pdfDeadLetterQueue) {
+      throw new Error(`INV-03: ${envName} PDF outbox and dead letter queue must differ`)
+    }
     declared.add(env.inbox)
     declared.add(env.deadLetterQueue)
     declared.add(env.smsOutbox)
     declared.add(env.smsDeadLetterQueue)
+    declared.add(env.pdfOutbox)
+    declared.add(env.pdfDeadLetterQueue)
   }
 
   const allowed = new Set(policy.allowedQueueNames)
@@ -395,9 +442,9 @@ function assertBucket(blocks: TomlBlock[], header: string): string {
 
 function assertConsumer(blocks: TomlBlock[], header: string, queues: EnvironmentQueues): void {
   const matches = blocks.filter((block) => block.header === header)
-  if (matches.length !== 4) {
+  if (matches.length !== 6) {
     throw new Error(
-      `INV-03: expected inbox, inbox DLQ, SMS outbox, and SMS DLQ consumers under [[${header}]]`,
+      `INV-03: expected inbox, inbox DLQ, SMS outbox, SMS DLQ, PDF outbox, and PDF DLQ consumers under [[${header}]]`,
     )
   }
   const byQueue = new Map(matches.map((block) => [block.values.queue, block.values]))
@@ -462,12 +509,44 @@ function assertConsumer(blocks: TomlBlock[], header: string, queues: Environment
       `INV-03: [[${header}]] ${queues.smsDeadLetterQueue} must not declare a nested dead_letter_queue`,
     )
   }
+
+  const pdf = byQueue.get(queues.pdfOutbox)
+  if (!pdf) {
+    throw new Error(`INV-03: missing [[${header}]] for ${queues.pdfOutbox}`)
+  }
+  if (pdf.max_retries !== '100') {
+    throw new Error(`INV-03: [[${header}]] ${queues.pdfOutbox} max_retries must be 100`)
+  }
+  if (pdf.dead_letter_queue !== queues.pdfDeadLetterQueue) {
+    throw new Error(
+      `INV-03: [[${header}]] ${queues.pdfOutbox} dead_letter_queue must be ${queues.pdfDeadLetterQueue}`,
+    )
+  }
+  if (pdf.max_batch_size !== '10') {
+    throw new Error(`INV-03: [[${header}]] ${queues.pdfOutbox} max_batch_size must be 10`)
+  }
+
+  const pdfDlq = byQueue.get(queues.pdfDeadLetterQueue)
+  if (!pdfDlq) {
+    throw new Error(`INV-03: missing [[${header}]] for ${queues.pdfDeadLetterQueue}`)
+  }
+  if (pdfDlq.max_retries !== '100') {
+    throw new Error(`INV-03: [[${header}]] ${queues.pdfDeadLetterQueue} max_retries must be 100`)
+  }
+  if (pdfDlq.max_batch_size !== '10') {
+    throw new Error(`INV-03: [[${header}]] ${queues.pdfDeadLetterQueue} max_batch_size must be 10`)
+  }
+  if (pdfDlq.dead_letter_queue !== undefined) {
+    throw new Error(
+      `INV-03: [[${header}]] ${queues.pdfDeadLetterQueue} must not declare a nested dead_letter_queue`,
+    )
+  }
 }
 
 function assertProducer(blocks: TomlBlock[], header: string, queues: EnvironmentQueues): void {
   const matches = blocks.filter((block) => block.header === header)
-  if (matches.length !== 2) {
-    throw new Error(`INV-03: expected MPESA_INBOX and SMS_OUTBOX producers under [[${header}]]`)
+  if (matches.length !== 3) {
+    throw new Error(`INV-03: expected MPESA_INBOX, SMS_OUTBOX, and PDF_OUTBOX producers under [[${header}]]`)
   }
   const byBinding = new Map(matches.map((block) => [block.values.binding, block.values]))
   const mpesa = byBinding.get('MPESA_INBOX')
@@ -477,6 +556,10 @@ function assertProducer(blocks: TomlBlock[], header: string, queues: Environment
   const sms = byBinding.get('SMS_OUTBOX')
   if (!sms || sms.queue !== queues.smsOutbox) {
     throw new Error(`INV-03: [[${header}]] must produce to ${queues.smsOutbox} as SMS_OUTBOX`)
+  }
+  const pdf = byBinding.get('PDF_OUTBOX')
+  if (!pdf || pdf.queue !== queues.pdfOutbox) {
+    throw new Error(`INV-03: [[${header}]] must produce to ${queues.pdfOutbox} as PDF_OUTBOX`)
   }
 }
 

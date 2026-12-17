@@ -58,6 +58,10 @@ queue = "mpesa-inbox-local"
 binding = "SMS_OUTBOX"
 queue = "sms-outbox-local"
 
+[[queues.producers]]
+binding = "PDF_OUTBOX"
+queue = "pdf-outbox-local"
+
 [[queues.consumers]]
 queue = "mpesa-inbox-local"
 max_batch_size = 10
@@ -82,6 +86,19 @@ dead_letter_queue = "sms-outbox-local-dlq"
 
 [[queues.consumers]]
 queue = "sms-outbox-local-dlq"
+max_batch_size = 10
+max_retries = 100
+
+# B2.08: invoice PDF consumer (R2 key + SHA-256, then Bill ready SMS).
+[[queues.consumers]]
+queue = "pdf-outbox-local"
+max_batch_size = 10
+max_concurrency = 2
+max_retries = 100
+dead_letter_queue = "pdf-outbox-local-dlq"
+
+[[queues.consumers]]
+queue = "pdf-outbox-local-dlq"
 max_batch_size = 10
 max_retries = 100
 
@@ -137,6 +154,10 @@ queue = "mpesa-inbox-test"
 binding = "SMS_OUTBOX"
 queue = "sms-outbox-test"
 
+[[env.test.queues.producers]]
+binding = "PDF_OUTBOX"
+queue = "pdf-outbox-test"
+
 [[env.test.queues.consumers]]
 queue = "mpesa-inbox-test"
 max_batch_size = 10
@@ -158,6 +179,18 @@ dead_letter_queue = "sms-outbox-test-dlq"
 
 [[env.test.queues.consumers]]
 queue = "sms-outbox-test-dlq"
+max_batch_size = 10
+max_retries = 100
+
+[[env.test.queues.consumers]]
+queue = "pdf-outbox-test"
+max_batch_size = 10
+max_concurrency = 2
+max_retries = 100
+dead_letter_queue = "pdf-outbox-test-dlq"
+
+[[env.test.queues.consumers]]
+queue = "pdf-outbox-test-dlq"
 max_batch_size = 10
 max_retries = 100
 
@@ -210,6 +243,10 @@ queue = "mpesa-inbox"
 binding = "SMS_OUTBOX"
 queue = "sms-outbox"
 
+[[env.production.queues.producers]]
+binding = "PDF_OUTBOX"
+queue = "pdf-outbox"
+
 [[env.production.queues.consumers]]
 queue = "mpesa-inbox"
 max_batch_size = 10
@@ -231,6 +268,18 @@ dead_letter_queue = "sms-outbox-dlq"
 
 [[env.production.queues.consumers]]
 queue = "sms-outbox-dlq"
+max_batch_size = 10
+max_retries = 100
+
+[[env.production.queues.consumers]]
+queue = "pdf-outbox"
+max_batch_size = 10
+max_concurrency = 2
+max_retries = 100
+dead_letter_queue = "pdf-outbox-dlq"
+
+[[env.production.queues.consumers]]
+queue = "pdf-outbox-dlq"
 max_batch_size = 10
 max_retries = 100
 

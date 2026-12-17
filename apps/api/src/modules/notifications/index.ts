@@ -96,7 +96,7 @@ export {
   type ReceiptSweeperDeps,
   type ReceiptSweeperSummary,
 } from './sweeper'
-export { renderSmsBody, type TemplateContext } from './templates'
+export { renderBillReadySms, renderSmsBody, type TemplateContext } from './templates'
 export {
   REMINDER_DAY_12,
   REMINDER_DAY_15,

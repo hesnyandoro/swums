@@ -1,5 +1,5 @@
 /**
- * Minimal SMS templates for B2.02 outbox dispatch + B2.07 reminders.
+ * Minimal SMS templates for B2.02 outbox dispatch + B2.07 reminders + B2.08 bill link.
  * Full catalog copy lands with the 23 Dec SMS content spec; bodies stay English-only
  * placeholders so CI never embeds real resident data.
  */
@@ -12,6 +12,22 @@ export type TemplateContext = {
   amountKes?: string | null
   dueDate?: string | null
   paybillHint?: string | null
+  /** Absolute signed bill URL (B2.08). Prefer renderBillReadySms when set. */
+  signedLinkUrl?: string | null
+}
+
+/** "Bill ready" SMS with the §9.1 signed-link fallback URL. */
+export function renderBillReadySms(ctx: {
+  accountNumber?: string | null
+  period?: string | null
+  signedLinkUrl: string
+}): string {
+  const account = ctx.accountNumber?.trim() || 'your account'
+  const period = ctx.period?.trim()
+  const link = ctx.signedLinkUrl.trim()
+  return period
+    ? `SWUMS: Bill for ${account} (${period}) is ready. View/pay: ${link}`
+    : `SWUMS: Bill for ${account} is ready. View/pay: ${link}`
 }
 
 export function renderSmsBody(kind: NotificationKind | string, ctx: TemplateContext = {}): string {
@@ -23,6 +39,13 @@ export function renderSmsBody(kind: NotificationKind | string, ctx: TemplateCont
 
   switch (kind) {
     case 'BILL':
+      if (ctx.signedLinkUrl?.trim()) {
+        return renderBillReadySms({
+          accountNumber: ctx.accountNumber,
+          period: ctx.period,
+          signedLinkUrl: ctx.signedLinkUrl,
+        })
+      }
       return period
         ? `SWUMS: Bill for ${account} (${period}) is ready. Pay via Paybill or open your portal link.`
         : `SWUMS: Bill for ${account} is ready. Pay via Paybill or open your portal link.`
@@ -45,7 +68,9 @@ export function renderSmsBody(kind: NotificationKind | string, ctx: TemplateCont
     case 'SIGNIN_OTP':
       return `SWUMS: Your sign-in code is ready. It expires shortly.`
     case 'SIGNED_LINK':
-      return `SWUMS: Your bill link for ${account} is ready. Open it to view your balance.`
+      return ctx.signedLinkUrl?.trim()
+        ? `SWUMS: Your bill link for ${account} is ready: ${ctx.signedLinkUrl.trim()}`
+        : `SWUMS: Your bill link for ${account} is ready. Open it to view your balance.`
     default:
       return `SWUMS: Notice for ${account}.`
   }
