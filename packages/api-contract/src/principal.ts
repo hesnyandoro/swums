@@ -1,14 +1,14 @@
 import { z } from '@hono/zod-openapi'
+import { StaffRoleSchema } from './enums'
 
 /**
- * Spec §9.1. `role` stays an open string until the permission matrix lands
- * (build plan §9, due with B1.10).
+ * Spec §9.1. Staff roles match staff_users.role (B1.03 / B1.10 permission matrix).
  */
 export const StaffPrincipalSchema = z
   .object({
     kind: z.literal('staff'),
     email: z.email(),
-    role: z.string().min(1),
+    role: StaffRoleSchema,
   })
   .openapi('StaffPrincipal')
 

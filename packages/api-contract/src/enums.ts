@@ -141,6 +141,14 @@ export const ReportIdSchema = z
   .enum(['collections-by-day', 'aged-debtors', 'unmatched-payments', 'consumption-by-meter', 'revenue-vs-collection'])
   .openapi('ReportId')
 
+/**
+ * Cloudflare Access staff roles (spec §2.2, §9.1; staff_users.role).
+ * Permission matrix for these roles is B1.10.
+ */
+export const StaffRoleSchema = z
+  .enum(['ADMIN', 'BILLING_CLERK', 'SUPPORT', 'MANAGER', 'READER'])
+  .openapi('StaffRole')
+
 /** Approval kinds needing a second approver when more than one admin exists (spec §9.2). */
 export const ApprovalKindSchema = z
   .enum(['CREDIT_NOTE', 'DEBIT_NOTE', 'PAYMENT_CORRECTION', 'TARIFF_PUBLISH', 'BILLING_RUN'])
@@ -170,3 +178,4 @@ export type NotificationKind = z.infer<typeof NotificationKindSchema>
 export type NotificationStatus = z.infer<typeof NotificationStatusSchema>
 export type DeliveryReportStatus = z.infer<typeof DeliveryReportStatusSchema>
 export type ReportId = z.infer<typeof ReportIdSchema>
+export type StaffRole = z.infer<typeof StaffRoleSchema>

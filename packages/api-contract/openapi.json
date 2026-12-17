@@ -85,14 +85,23 @@
             "format": "email"
           },
           "role": {
-            "type": "string",
-            "minLength": 1
+            "$ref": "#/components/schemas/StaffRole"
           }
         },
         "required": [
           "kind",
           "email",
           "role"
+        ]
+      },
+      "StaffRole": {
+        "type": "string",
+        "enum": [
+          "ADMIN",
+          "BILLING_CLERK",
+          "SUPPORT",
+          "MANAGER",
+          "READER"
         ]
       },
       "ErrorEnvelope": {
@@ -1294,7 +1303,7 @@
             "format": "email"
           },
           "role": {
-            "type": "string"
+            "$ref": "#/components/schemas/StaffRole"
           }
         },
         "required": [
@@ -4289,7 +4298,7 @@
                 "example": {
                   "kind": "staff",
                   "email": "clerk@example.com",
-                  "role": "reader"
+                  "role": "READER"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/StaffPrincipal"
@@ -6232,7 +6241,7 @@
                 "example": {
                   "kind": "staff",
                   "email": "clerk@example.com",
-                  "role": "admin"
+                  "role": "ADMIN"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/AdminMe"

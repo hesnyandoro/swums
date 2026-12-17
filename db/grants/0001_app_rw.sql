@@ -18,13 +18,30 @@ GRANT SELECT, INSERT, UPDATE ON
   meter_assignments,
   meter_readings,
   meter_swaps,
-  staff_users
+  staff_users,
+  billing_runs,
+  billing_run_items,
+  payments,
+  payment_intents,
+  late_fees,
+  notes,
+  notifications,
+  heartbeat
 TO app_rw;
 
 -- Draft tariffs are edited and deleted freely; tariffs_guard and tariff_slabs_guard make
--- published versions immutable.
+-- published versions immutable. Invoice DRAFT rows are insertable; POSTED immutability is
+-- enforced by trigger. app_rw has no DELETE on invoices or lines.
 GRANT SELECT, INSERT, UPDATE, DELETE ON tariffs, tariff_slabs TO app_rw;
+GRANT SELECT, INSERT, UPDATE ON invoices, invoice_lines TO app_rw;
 
--- Append-only for app_rw: settings versions and the audit trail are never rewritten.
--- Ledger, allocation and invoice tables join this list in B1.08.
-GRANT SELECT, INSERT ON billing_settings, audit_log TO app_rw;
+-- Append-only for app_rw: settings versions, audit trail, ledger, allocations and
+-- payment corrections are never rewritten (INV-05). Posted invoices are also protected
+-- by trigger even when UPDATE is granted for DRAFT → POSTED and no_late_fee.
+GRANT SELECT, INSERT ON
+  billing_settings,
+  audit_log,
+  ledger_entries,
+  allocations,
+  payment_corrections
+TO app_rw;
