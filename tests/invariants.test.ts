@@ -12,6 +12,7 @@ const catalogText = readFileSync(new URL('./invariants.md', import.meta.url), 'u
 describe('invariant traceability', () => {
   it('accepts the catalog and the tagged tests in this repo', () => {
     const catalog = parseCatalog(catalogText)
+    expect(catalog.get('INV-02')?.status).toBe('implemented')
     expect(catalog.get('INV-03')?.status).toBe('implemented')
     expect(catalog.get('INV-09')?.status).toBe('implemented')
     expect(catalog.get('INV-10')?.status).toBe('implemented')
@@ -38,6 +39,7 @@ describe('invariant traceability', () => {
     const unknown = `INV-${'99'}`
     expect(() =>
       assertInvariantTraceability(catalog, [
+        { path: 'tests/callbacks-inv02.test.ts', text: 'INV-02 R2-before-queue ordering' },
         { path: 'tests/queue-policy.test.ts', text: 'INV-03 queue config guard' },
         { path: 'tests/billing-tariff.test.ts', text: 'INV-09 golden water-charge table' },
         { path: 'tests/billing-catchup.test.ts', text: 'INV-10 golden catch-up cases' },

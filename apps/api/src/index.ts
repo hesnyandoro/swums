@@ -4,11 +4,12 @@ import { createContractApp } from '@swums/api-contract'
 import { Hono } from 'hono'
 import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
+import { callbackImplementations } from './modules/payments'
 
 export function createApp() {
-  const app = new Hono()
+  const app = new Hono<{ Bindings: Env }>()
   app.use('*', crossSiteWriteGuard)
-  app.route('/', createContractApp())
+  app.route('/', createContractApp(callbackImplementations))
   return app
 }
 
