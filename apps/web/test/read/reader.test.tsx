@@ -104,7 +104,7 @@ describe('reader capture', () => {
     expect(saved?.capturedAtDevice).toBe(NOW)
 
     expect(await screen.findByText('1 unsent reading')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Outbox' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Outbox' }))
     expect(await screen.findByRole('heading', { name: 'Outbox' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: /H12/ }))
     expect(await screen.findByRole('link', { name: 'Edit' })).toBeInTheDocument()
@@ -149,7 +149,7 @@ describe('reader capture', () => {
   })
 
   it('hides edit and delete after a reading has been sent to the office', async () => {
-    const reading = { ...newQueuedReading(exceptionDraft(), READING, NOW), state: 'CONFLICT' as const, errorCode: 'PERIOD_LOCKED' }
+    const reading = { ...newQueuedReading(exceptionDraft(), READING, NOW), state: 'CONFLICT' as const, errorCode: 'DUPLICATE' }
     const store = memoryOutboxStore({ route, readings: [reading] })
     renderReader(servicesFor(store), `/reading/${READING}`)
     expect(await screen.findByText(/A new reading needs a new id/)).toBeInTheDocument()

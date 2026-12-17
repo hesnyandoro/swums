@@ -36,6 +36,7 @@ import {
 import { authHookImplementations } from './modules/auth'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
 import {
+  dispatchScheduledReminders,
   dlrImplementations,
   enqueueSmsOutbox,
   handleDeliveryReportRequest,
@@ -271,6 +272,16 @@ async function runScheduledJobs(env: Env): Promise<void> {
       const sweep = await runReceiptSweeper(sql, { clock, queue: env.SMS_OUTBOX })
       console.info(JSON.stringify({ event: 'receipt_sweeper.completed', ...sweep }))
     }
+
+    // B2.07: REMINDER_12 / REMINDER_15 on the 12th and 15th Africa/Nairobi (no-op other days).
+    if (env.SMS_OUTBOX) {
+      const reminders = await dispatchScheduledReminders(sql, {
+        clock,
+        queue: env.SMS_OUTBOX,
+        paybill: env.DARAJA_SHORTCODE ?? null,
+      })
+      console.info(JSON.stringify({ event: 'reminders.completed', ...reminders }))
+    }
   } finally {
     await client.end().catch(() => undefined)
   }
@@ -419,6 +430,7 @@ export default {
    * Scheduled jobs:
    * - B1.16: STK Query + EXPIRED sweep
    * - B2.02: receipt sweeper (INV-15)
+   * - B2.07: REMINDER_12 / REMINDER_15 on the 12th and 15th EAT
    * - B2.06: 1st-of-month DRAFT billing run (idempotent; never posts or sends)
    * - B2.09: late-fee job (INV-11/12) mid-month window with safe-to-run gates
    */
