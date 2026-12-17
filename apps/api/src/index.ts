@@ -29,7 +29,17 @@ import {
   type MpesaInboxMessage,
 } from './modules/payments'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
+import {
+  enqueueSmsOutbox,
+  handleSmsOutbox,
+  handleSmsOutboxDlq,
+  isSmsOutbox,
+  isSmsOutboxDlq,
+  runReceiptSweeper,
+  type SmsOutboxMessage,
+} from './modules/notifications'
 import { adminCorrectionImplementations } from './routes/admin-corrections'
+import { adminNotificationImplementations } from './routes/admin-notifications'
 import { adminPaymentImplementations } from './routes/admin-payments'
 import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
@@ -42,6 +52,7 @@ export {
   deadLetterImplementations,
   adminPaymentImplementations,
   adminCorrectionImplementations,
+  adminNotificationImplementations,
   readingsImplementations,
   stkPushImplementations,
 }
@@ -104,6 +115,23 @@ export function createApp(options: CreateAppOptions = {}) {
     // B2.01: clerk/admin reading review and entry.
     app.use('/admin/readings', requirePermission('readings:review'))
     app.use('/admin/readings/*', requirePermission('readings:review'))
+    // B2.02: notification list vs bulk MANUAL (distinct permissions).
+    app.use('/admin/notifications/manual', requirePermission('notifications:manual'))
+    app.use(
+      '/admin/notifications',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        const permission: Permission =
+          c.req.method === 'POST' ? 'notifications:manual' : 'notifications:read'
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, permission)) {
+          return new Response(
+            JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' } }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
     app.use('/read/api/*', staffAuth)
     app.use('/read/api/*', requirePermission('reader:sync'))
     app.use('/portal/*', portalAuth)
@@ -117,6 +145,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...deadLetterImplementations,
       ...adminPaymentImplementations,
       ...adminCorrectionImplementations,
+      ...adminNotificationImplementations,
       ...stkPushImplementations,
       ...readingsImplementations,
     ]),
@@ -126,22 +155,29 @@ export function createApp(options: CreateAppOptions = {}) {
 
 const app = createApp()
 
-async function runScheduledStkQuery(env: Env): Promise<void> {
+async function runScheduledJobs(env: Env): Promise<void> {
   const clock = createClock({
     ENVIRONMENT: env.ENVIRONMENT,
-    ALLOW_AS_OF_CLOCK: env.ALLOW_AS_OF_CLOCK,
+    ALLOW_AS_OF_CLOCK: env.ALLOW_AS_OF_CLOCK ?? (env.AS_OF_CLOCK_ENABLED === 'true' ? 'true' : undefined),
     AS_OF: env.AS_OF,
   })
   const daraja = createDarajaStkClient(env, { now: () => clock.now() })
   const connectionString = env.HYPERDRIVE?.connectionString
   if (!connectionString) {
-    console.error(JSON.stringify({ event: 'stk_query.skipped', reason: 'no_hyperdrive' }))
+    console.error(JSON.stringify({ event: 'scheduled.skipped', reason: 'no_hyperdrive' }))
     return
   }
   const client = await connectAppRw(connectionString)
   try {
-    const summary = await runStkQueryJob(asSqlClient(client), { clock, daraja })
-    console.info(JSON.stringify({ event: 'stk_query.completed', ...summary }))
+    const sql = asSqlClient(client)
+    const stkSummary = await runStkQueryJob(sql, { clock, daraja })
+    console.info(JSON.stringify({ event: 'stk_query.completed', ...stkSummary }))
+
+    // INV-15 receipt sweeper: re-enqueue PENDING RECEIPT rows (15 min … 48 h).
+    if (env.SMS_OUTBOX) {
+      const sweep = await runReceiptSweeper(sql, { clock, queue: env.SMS_OUTBOX })
+      console.info(JSON.stringify({ event: 'receipt_sweeper.completed', ...sweep }))
+    }
   } finally {
     await client.end().catch(() => undefined)
   }
@@ -153,6 +189,8 @@ export default {
    * Queue dispatch by name:
    * - mpesa-inbox-dlq (B1.14 / INV-03): write R2 dead-letter, never Postgres
    * - mpesa-inbox (B1.13 / INV-01, INV-03): atomic ingest + retry delays
+   * - sms-outbox-dlq (B2.02): write R2 dead-letter, never Postgres
+   * - sms-outbox (B2.02 / INV-15): claim Notification + Africa's Talking send
    * Unknown queues keep the safe skeleton (retry, never ack-drop).
    */
   async queue(batch: MessageBatch, env: Env): Promise<void> {
@@ -162,7 +200,31 @@ export default {
     }
 
     if (isMpesaInbox(batch.queue)) {
-      await handleMpesaInbox(batch as MessageBatch<MpesaInboxMessage>, env)
+      await handleMpesaInbox(batch as MessageBatch<MpesaInboxMessage>, env, {
+        enqueueReceiptSms: async (input) => {
+          if (!env.SMS_OUTBOX) {
+            console.info(
+              JSON.stringify({
+                event: 'receipt.enqueue_pending',
+                notificationId: input.notificationId,
+                reason: 'SMS_OUTBOX unbound',
+              }),
+            )
+            return
+          }
+          await enqueueSmsOutbox(env.SMS_OUTBOX, input.notificationId)
+        },
+      })
+      return
+    }
+
+    if (isSmsOutboxDlq(batch.queue)) {
+      await handleSmsOutboxDlq(batch as MessageBatch<SmsOutboxMessage>, env)
+      return
+    }
+
+    if (isSmsOutbox(batch.queue)) {
+      await handleSmsOutbox(batch as MessageBatch<SmsOutboxMessage>, env)
       return
     }
 
@@ -170,8 +232,8 @@ export default {
       message.retry({ delaySeconds: 60 })
     }
   },
-  /** B1.16: STK Query + EXPIRED sweep (cron every minute). */
+  /** B1.16 STK Query + B2.02 receipt sweeper. */
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
-    await runScheduledStkQuery(env)
+    await runScheduledJobs(env)
   },
 } satisfies ExportedHandler<Env>
