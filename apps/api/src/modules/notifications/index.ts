@@ -24,6 +24,7 @@ export {
   type AlertEvent,
   type AtDlrFailureAlert,
   type AtSendStatusAlert,
+  type LateFeeBlockAlert,
 } from './alerts'
 export { handleSmsOutbox, type SmsOutboxConsumerDeps } from './consumer'
 export {

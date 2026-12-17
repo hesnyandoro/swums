@@ -18,7 +18,11 @@ import {
 import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
 import { createClock } from './clock'
-import { ensureDraftBillingRunForClosingPeriod } from './modules/billing'
+import {
+  ensureDraftBillingRunForClosingPeriod,
+  runLateFeeJobIfDue,
+} from './modules/billing'
+import { createConsoleAlertDispatcher } from './modules/notifications'
 import {
   callbackImplementations,
   createDarajaStkClient,
@@ -44,6 +48,7 @@ import {
 } from './modules/notifications'
 import { adminBillingRunImplementations } from './routes/admin-billing-runs'
 import { adminCorrectionImplementations } from './routes/admin-corrections'
+import { adminLateFeeImplementations } from './routes/admin-late-fees'
 import { adminNotificationImplementations } from './routes/admin-notifications'
 import { adminPaymentImplementations } from './routes/admin-payments'
 import { adminStatementImplementations } from './routes/admin-statements'
@@ -59,6 +64,7 @@ export {
   adminPaymentImplementations,
   adminCorrectionImplementations,
   adminBillingRunImplementations,
+  adminLateFeeImplementations,
   adminNotificationImplementations,
   adminStatementImplementations,
   readingsImplementations,
@@ -110,6 +116,11 @@ export function createApp(options: CreateAppOptions = {}) {
     app.use('/admin/accounts/*/credit-notes', requirePermission('payments:write'))
     app.use('/admin/accounts/*/debit-notes', requirePermission('payments:write'))
     app.use('/admin/late-fees/*/waive', requirePermission('payments:write'))
+    // B2.09: late-fee list/job and disconnection list need payments:read / billing:run.
+    app.use('/admin/late-fees', requirePermission('payments:read'))
+    app.use('/admin/late-fee-job/run', requirePermission('billing:run'))
+    app.use('/admin/disconnections', requirePermission('reports:read'))
+    app.use('/admin/invoices/*/no-late-fee', requirePermission('payments:write'))
     app.use(
       '/admin/payments',
       createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
@@ -223,6 +234,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...adminPaymentImplementations,
       ...adminCorrectionImplementations,
       ...adminBillingRunImplementations,
+      ...adminLateFeeImplementations,
       ...adminNotificationImplementations,
       ...adminStatementImplementations,
       ...stkPushImplementations,
@@ -295,6 +307,65 @@ async function runScheduledBillingDraft(env: Env): Promise<void> {
   }
 }
 
+/** B2.09 / INV-12: late-fee job from late_fee_day through month-end; gates always enforced. */
+async function runScheduledLateFees(env: Env): Promise<void> {
+  const clock = createClock({
+    ENVIRONMENT: env.ENVIRONMENT,
+    ALLOW_AS_OF_CLOCK: env.ALLOW_AS_OF_CLOCK ?? (env.AS_OF_CLOCK_ENABLED === 'true' ? 'true' : undefined),
+    AS_OF: env.AS_OF,
+  })
+  const connectionString = env.HYPERDRIVE?.connectionString
+  if (!connectionString) {
+    console.error(JSON.stringify({ event: 'late_fee.cron.skipped', reason: 'no_hyperdrive' }))
+    return
+  }
+  if (!env.OBJECTS) {
+    console.error(JSON.stringify({ event: 'late_fee.cron.skipped', reason: 'no_objects' }))
+    return
+  }
+  const pgClient = await connectAppRw(connectionString)
+  const sql = asSqlClient(pgClient)
+  try {
+    const run = await runLateFeeJobIfDue({
+      client: sql,
+      objects: env.OBJECTS,
+      clock,
+      actor: null,
+      force: false,
+      alerts: createConsoleAlertDispatcher(),
+      smsOutbox: env.SMS_OUTBOX ?? null,
+      // No Cloudflare queue metrics on the producer binding → R2 fallback (INV-12).
+      queueBacklog: null,
+      withTransaction: async (work) => {
+        await sql.query('BEGIN')
+        try {
+          const result = await work()
+          await sql.query('COMMIT')
+          return result
+        } catch (error) {
+          await sql.query('ROLLBACK').catch(() => undefined)
+          throw error
+        }
+      },
+    })
+    if (!run) {
+      console.info(JSON.stringify({ event: 'late_fee.cron', skipped: true, reason: 'outside_window' }))
+      return
+    }
+    console.info(
+      JSON.stringify({
+        event: 'late_fee.cron',
+        outcome: run.outcome,
+        feesApplied: run.fees_applied,
+        blockingGates: run.blocking_gates,
+        runId: run.id,
+      }),
+    )
+  } finally {
+    await pgClient.end().catch(() => undefined)
+  }
+}
+
 export default {
   fetch: app.fetch,
   /**
@@ -349,9 +420,11 @@ export default {
    * - B1.16: STK Query + EXPIRED sweep
    * - B2.02: receipt sweeper (INV-15)
    * - B2.06: 1st-of-month DRAFT billing run (idempotent; never posts or sends)
+   * - B2.09: late-fee job (INV-11/12) mid-month window with safe-to-run gates
    */
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
     await runScheduledJobs(env)
     await runScheduledBillingDraft(env)
+    await runScheduledLateFees(env)
   },
 } satisfies ExportedHandler<Env>
