@@ -23,6 +23,7 @@ import { dlrImplementations } from '../apps/api/src/modules/notifications'
 import { callbackImplementations } from '../apps/api/src/modules/payments'
 import { adminBillingRunImplementations } from '../apps/api/src/routes/admin-billing-runs'
 import { adminCorrectionImplementations } from '../apps/api/src/routes/admin-corrections'
+import { adminLateFeeImplementations } from '../apps/api/src/routes/admin-late-fees'
 import { adminNotificationImplementations } from '../apps/api/src/routes/admin-notifications'
 import { adminPaymentImplementations } from '../apps/api/src/routes/admin-payments'
 import { adminStatementImplementations } from '../apps/api/src/routes/admin-statements'
@@ -47,6 +48,7 @@ const landedImplementations = [
   ...stkPushImplementations,
   ...readingsImplementations,
   ...adminBillingRunImplementations,
+  ...adminLateFeeImplementations,
   ...authHookImplementations,
   ...signedLinkImplementations,
 ]
@@ -137,6 +139,10 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getSignedLinkPage')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getSignedLinkBalance')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getSignedLinkPdf')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('runLateFeeJob')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listLateFees')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('setInvoiceNoLateFee')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listDisconnections')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
@@ -148,9 +154,7 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /admin/customers (B3.03)",
         "GET /admin/customers/{id} (B3.03)",
         "GET /admin/dashboard (B3.03)",
-        "GET /admin/disconnections (B2.09)",
         "GET /admin/imports/accounts/template (B3.04)",
-        "GET /admin/late-fees (B2.09)",
         "GET /admin/meters (B3.03)",
         "GET /admin/reports/{report} (B3.02)",
         "GET /admin/reports/{report}/csv (B3.02)",
@@ -169,8 +173,6 @@ describe('501 stubs for unimplemented routes', () => {
         "POST /admin/customers/{id}/data-rights (B3.03)",
         "POST /admin/imports/accounts/confirm (B3.04)",
         "POST /admin/imports/accounts/preview (B3.04)",
-        "POST /admin/invoices/{id}/no-late-fee (B2.09)",
-        "POST /admin/late-fee-job/run (B2.09)",
         "POST /admin/tariffs/{id}/publish (B3.03)",
         "POST /portal/link (B3.01)",
         "PUT /admin/billing-settings (B3.03)",
