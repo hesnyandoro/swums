@@ -41,6 +41,14 @@ export type AtDlrFailureAlert = {
   phoneRedacted?: string | null
 }
 
+/** Spec §5.1 / INV-12: late-fee job still blocked on the block-alert day (20th at launch). */
+export type LateFeeBlockAlert = {
+  kind: 'late_fee_block'
+  asOfDate: string
+  blockAlertDay: number
+  gates: readonly string[]
+}
+
 /** INV-21: nightly ledger consistency found one or more violations. */
 export type LedgerConsistencyAlert = {
   kind: 'ledger_consistency'
@@ -103,6 +111,7 @@ export type StaleDumpAlert = {
 export type AlertEvent =
   | AtSendStatusAlert
   | AtDlrFailureAlert
+  | LateFeeBlockAlert
   | LedgerConsistencyAlert
   | ReaderSyncMissingAlert
   | DeadLetterOpsAlert
@@ -234,6 +243,11 @@ export function formatAlertMessage(event: AlertEvent): { subject: string; text: 
       return {
         subject: `SWUMS alert: DLR ${event.dlrStatus}`,
         text: `Delivery report ${event.dlrStatus} for ${event.providerMessageId}.`,
+      }
+    case 'late_fee_block':
+      return {
+        subject: `SWUMS alert: late-fee job blocked (${event.asOfDate})`,
+        text: `Late-fee job still blocked on block-alert day ${event.blockAlertDay}: ${event.gates.join(', ') || '(no gates)'}.`,
       }
     case 'ledger_consistency':
       return {

@@ -182,3 +182,6 @@ export type ManualNoticeKind = z.infer<typeof ManualNoticeKindSchema>
 export type DeliveryReportStatus = z.infer<typeof DeliveryReportStatusSchema>
 export type ReportId = z.infer<typeof ReportIdSchema>
 export type StaffRole = z.infer<typeof StaffRoleSchema>
+export type LateFeeGate = z.infer<typeof LateFeeGateSchema>
+export type LateFeeJobOutcome = z.infer<typeof LateFeeJobOutcomeSchema>
+export type LateFeeStatus = z.infer<typeof LateFeeStatusSchema>

@@ -27,7 +27,8 @@ GRANT SELECT, INSERT, UPDATE ON
   notes,
   notifications,
   heartbeat,
-  statement_imports
+  statement_imports,
+  late_fee_job_runs
 TO app_rw;
 
 -- Statement CSV rows are written once per import (B2.04); never rewritten.

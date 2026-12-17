@@ -35,6 +35,7 @@ export {
   type AtDlrFailureAlert,
   type AtSendStatusAlert,
   type DeadLetterOpsAlert,
+  type LateFeeBlockAlert,
   type LedgerConsistencyAlert,
   type OpsAlertChannels,
   type ReaderSyncMissingAlert,
