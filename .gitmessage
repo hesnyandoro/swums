@@ -1,0 +1,5 @@
+<type>(<scope>): <subject, 72 characters or less>
+
+<item-id>: <what landed, one or two lines>
+Invariants: INV-xx, INV-yy
+Tests: <§11 numbers or named cases>

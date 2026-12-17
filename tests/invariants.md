@@ -1,0 +1,29 @@
+# Spec invariants
+
+Traceability catalog for the consolidated build plan, Section 6. CI checks that `INV-01` through `INV-21` each have a row, that every `implemented` row has a tagged test, and that every `INV-xx` tag in tests is a row in this file.
+
+`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off). The retry delay sequence and the DLQ consumer remain B1.13 and B1.14. Every other invariant is pending its owning item.
+
+| ID | Status | Owning item | Invariant |
+| --- | --- | --- | --- |
+| INV-01 | pending | B1.13 | Atomic ingestion: one transaction locks the account, inserts Payment, posts the ledger entry, allocates, and writes the receipt row; SMS is enqueued only after commit. |
+| INV-02 | pending | B1.12 | Queue first: raw body to R2, then to mpesa-inbox, both awaited, before Daraja gets success. No Postgres on the request path. Never ctx.waitUntil. |
+| INV-03 | implemented | B1.01 | Queue retries and DLQ: max_retries 100, 14-day retention, DLQ mpesa-inbox-dlq. The CI guard covers the config; the delay sequence and the R2 DLQ consumer land in B1.13 and B1.14. |
+| INV-04 | pending | B1.14 | Dead-letter handled state lives in R2 under dead-letter-handled/. The object is never rewritten. Cleanup removes only handled objects after about 12 months. |
+| INV-05 | pending | B1.08 | Append-only ledger, allocations, and posted invoices. app_rw has INSERT and SELECT only on the protected tables. |
+| INV-06 | pending | B1.08 | ADJUSTMENT, DEPOSIT_OFFSET, and REFUND are rejected at launch. No deposit. |
+| INV-07 | pending | B1.11 | Allocation is oldest first, invoices then late fees, with the available-credit formula, locking accounts in id order. |
+| INV-08 | pending | B1.17 | A waiver reverses allocations, posts the credit note, sets WAIVED, and re-runs allocation in one transaction. A second waiver is rejected. |
+| INV-09 | pending | B1.06 | Money is NUMERIC, never a float. The invoice total rounds half-up to whole shillings, with a ROUNDING line. |
+| INV-10 | pending | B1.07 | Catch-up billing: one invoice, one WATER line per 25th-to-25th slice, remainder on the last slice. |
+| INV-11 | pending | B2.09 | Late-fee lateness uses the start of the day after the due date in Africa/Nairobi. Only the invoice counts. One fee per invoice. |
+| INV-12 | pending | B2.09 | Late-fee safe-to-run gates: queue backlog or open dead letters, undismissed UNMATCHED, and statement coverage. Skip reason is logged. |
+| INV-13 | pending | B2.04 | Reconciliation covers PAYBILL and STK_PUSH only. CASH, BANK, and TILL are never differences. covered_through is stored per import. |
+| INV-14 | pending | B2.03 | delivered_at is set by the delivery-report HTTP handler on the first final Success and is never overwritten. |
+| INV-15 | pending | B2.02 | Notification idempotency: bills and reminders unique per account and period; receipts unique per payment. The sweeper re-enqueues PENDING after 15 minutes. |
+| INV-16 | pending | B1.10 | Linking requires signOut of other sessions first. The Worker rejects a token only when iat is below floor(linked_at) minus 2 seconds. |
+| INV-17 | pending | B1.10 | Staff routes accept only the Access token. /portal/* accepts only the Supabase token. Object-level checks on every portal call. |
+| INV-18 | pending | B2.06 | One non-cancelled billing run per period. Posting is one transaction per account and is blocked without a fresh dump. |
+| INV-19 | pending | B2.01 | Reading ingestion upserts on Idempotency-Key. A second reading is DUPLICATE. A locked period returns PERIOD_LOCKED. The server recomputes consumption. |
+| INV-20 | pending | B2.09 | The disconnection list is a query: a late invoice still unpaid, with notice proof. Unpaid late fees or debit notes alone do not list an account. |
+| INV-21 | pending | B2.10 | Nightly ledger check: balance equals the sum of the ledger; every CONFIRMED payment has a ledger entry; no unallocated credit while an invoice is unpaid. |
