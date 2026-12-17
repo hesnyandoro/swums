@@ -18,6 +18,7 @@ import {
   renderOpenApiDocument,
   serverOnlyRoutes,
 } from '@swums/api-contract'
+import { dlrImplementations } from '../apps/api/src/modules/notifications'
 import { callbackImplementations } from '../apps/api/src/modules/payments'
 import { adminCorrectionImplementations } from '../apps/api/src/routes/admin-corrections'
 import { adminNotificationImplementations } from '../apps/api/src/routes/admin-notifications'
@@ -33,6 +34,7 @@ import { describe, expect, it } from 'vitest'
 const landedImplementations = [
   ...meImplementations,
   ...callbackImplementations,
+  ...dlrImplementations,
   ...deadLetterImplementations,
   ...adminPaymentImplementations,
   ...adminCorrectionImplementations,
@@ -105,6 +107,7 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('importReadings')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('listNotifications')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('createManualNotices')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('deliveryReport')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
@@ -156,7 +159,6 @@ describe('501 stubs for unimplemented routes', () => {
         "POST /admin/late-fee-job/run (B2.09)",
         "POST /admin/statements/import (B2.04)",
         "POST /admin/tariffs/{id}/publish (B3.03)",
-        "POST /cb/dlr/{token} (B2.03)",
         "POST /hooks/before-user-created (B2.05)",
         "POST /hooks/send-sms (B2.05)",
         "POST /portal/link (B3.01)",

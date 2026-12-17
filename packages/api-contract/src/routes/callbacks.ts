@@ -67,6 +67,8 @@ export const DeliveryReportBodySchema = z
     networkCode: z.string().optional(),
     failureReason: z.string().optional(),
     retryCount: z.union([z.string(), z.number()]).optional(),
+    /** Optional; Africa's Talking may omit. Stored on the Notification when present. */
+    cost: z.string().optional(),
   })
   .passthrough()
   .openapi('DeliveryReportBody')
@@ -118,6 +120,7 @@ const dlrExample = {
   networkCode: '63902',
   failureReason: '',
   retryCount: '0',
+  cost: 'KES 0.8000',
 }
 
 const darajaOk = { ResultCode: 0, ResultDesc: 'Accepted' }
@@ -172,22 +175,25 @@ export const deliveryReportRoute = createRoute({
   path: '/cb/dlr/{token}',
   operationId: 'deliveryReport',
   summary:
-    'Africa\'s Talking delivery report. The HTTP handler itself stamps delivered_at on first Success; never a queue consumer (INV-14).',
+    'Africa\'s Talking delivery report. The HTTP handler itself stamps delivered_at on first Success; never a queue consumer (INV-14). Production AT posts form-urlencoded; JSON is accepted in tests.',
   tags,
   'x-swums-owner': 'B2.03',
   security: security.none,
   request: {
     params: PathTokenParams,
+    // OpenAPI documents JSON; the Worker also accepts form-urlencoded (AT) outside
+    // this dual-schema validation path so form+JSON do not cross-validate.
     body: jsonBody(DeliveryReportBodySchema, dlrExample),
   },
   responses: responses(
     {
       200: {
-        description: 'Report stored.',
+        description:
+          'Report stored, or unknown provider_message_id acknowledged idempotently (so AT does not retry forever).',
         content: { 'application/json': { schema: z.object({ ok: z.literal(true) }), example: { ok: true } } },
       },
+      400: error('VALIDATION_FAILED: missing or invalid delivery-report body.'),
       401: error('UNAUTHENTICATED: bad path token.'),
-      404: error('NOT_FOUND: unknown provider_message_id.'),
       503: error('DATABASE_UNAVAILABLE: return 503 so Africa\'s Talking can retry.'),
     },
     { 501: error('NOT_IMPLEMENTED.') },
