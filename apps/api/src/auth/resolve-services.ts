@@ -79,7 +79,8 @@ export function resolveAuthServices(options: CreateAuthServicesOptions = {}): Au
     access,
     customerAuth,
     staffUsers: options.staffUsers ?? new FakeStaffUserLookup(),
-    customerLinks: options.customerLinks ?? new FakeCustomerLinkLookup(),
+    // null → portal middleware loads CustomerIdentity from Hyperdrive (B3.01).
+    customerLinks: options.customerLinks ?? null,
     customerIssuer: customerIssuer ?? FAKE_SUPABASE_ISSUER,
     accessIssuer: accessIssuer ?? FAKE_ACCESS_ISSUER,
     residentSignInEnabled: isResidentSignInEnabled(env?.RESIDENT_SIGNIN_ENABLED),

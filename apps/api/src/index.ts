@@ -51,6 +51,7 @@ import { adminStatementImplementations } from './routes/admin-statements'
 import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
 import { readingsImplementations } from './routes/readings'
+import { portalImplementations } from './modules/portal'
 import { stkPushImplementations } from './routes/stk-push'
 
 export type { Env }
@@ -64,8 +65,17 @@ export {
   adminStatementImplementations,
   readingsImplementations,
   stkPushImplementations,
+  portalImplementations,
 }
 export * from './auth'
+export {
+  createPortalImplementations,
+  linkPortalAccount,
+  unlinkCustomerIdentities,
+  PostgresCustomerLinkLookup,
+  findActiveCustomerLink,
+  PortalError,
+} from './modules/portal'
 
 export interface CreateAppOptions extends CreateAuthServicesOptions {
   /** When false, skip mounting auth middleware (contract-only smoke). Default true. */
@@ -230,6 +240,8 @@ export function createApp(options: CreateAppOptions = {}) {
       ...readingsImplementations,
       // B2.05: Supabase Auth hooks (Send SMS, Before User Created, Custom Access Token).
       ...authHookImplementations,
+      // B3.01: portal me/link/accounts/dashboard/invoices/payments.
+      ...portalImplementations,
     ]),
   )
   return app
