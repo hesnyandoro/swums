@@ -19,7 +19,16 @@ export function distanceMetres(from: GeoPoint, to: GeoPoint): number {
   return 2 * EARTH_METRES * Math.asin(Math.min(1, Math.sqrt(h)))
 }
 
-export function readGps(geo: Geolocation | null, timeoutMs = 4_000): Promise<GeoPoint | null> {
+/** Enough of the browser geolocation API for a one-shot fix. */
+export interface ReaderGeolocation {
+  getCurrentPosition(
+    success: (position: { coords: { latitude: number; longitude: number; accuracy: number } }) => void,
+    error?: ((err: unknown) => void) | null,
+    options?: { enableHighAccuracy?: boolean; timeout?: number; maximumAge?: number },
+  ): void
+}
+
+export function readGps(geo: ReaderGeolocation | null, timeoutMs = 4_000): Promise<GeoPoint | null> {
   if (!geo) return Promise.resolve(null)
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), timeoutMs)

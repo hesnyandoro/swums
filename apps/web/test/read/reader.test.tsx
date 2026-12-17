@@ -149,7 +149,7 @@ describe('reader capture', () => {
   })
 
   it('hides edit and delete after a reading has been sent to the office', async () => {
-    const reading = { ...newQueuedReading(exceptionDraft(), READING, NOW), state: 'CONFLICT' as const, errorCode: 'PERIOD_LOCKED' }
+    const reading = { ...newQueuedReading(exceptionDraft(), READING, NOW), state: 'CONFLICT' as const, errorCode: 'DUPLICATE' }
     const store = memoryOutboxStore({ route, readings: [reading] })
     renderReader(servicesFor(store), `/reading/${READING}`)
     expect(await screen.findByText(/A new reading needs a new id/)).toBeInTheDocument()
