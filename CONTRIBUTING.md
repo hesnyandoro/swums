@@ -9,6 +9,7 @@ Updated from the Phase 1 build plan, Section 3 (17 December 2026). Agents commit
 - Push that branch. Open a pull request targeting `main`.
 - Never push directly to `main`. Never merge the pull request. Bonface reviews and merges.
 - CI runs on every pull request into `main` and on pushes to `main` and `feat/**`.
+- Deploy workflows are separate and do not run on pull requests. `deploy-test.yml` runs when `main` updates and skips cleanly until Cloudflare and Neon settings exist. `deploy-production.yml` is manual. See [docs/environments.md](docs/environments.md).
 
 `pnpm check:branch` enforces the name. On a pull request it reads `GITHUB_HEAD_REF` first, so GitHub's merge ref (`123/merge`) is not what gets checked.
 
