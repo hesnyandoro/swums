@@ -24,6 +24,7 @@ describe('invariant traceability', () => {
     expect(catalog.get('INV-10')?.status).toBe('implemented')
     expect(catalog.get('INV-16')?.status).toBe('implemented')
     expect(catalog.get('INV-17')?.status).toBe('implemented')
+    expect(catalog.get('INV-18')?.status).toBe('implemented')
     expect(catalog.get('INV-19')?.status).toBe('implemented')
     expect(() => assertInvariantTraceability(catalog, collectTaggedFiles(process.cwd()))).not.toThrow()
   })
@@ -59,6 +60,7 @@ describe('invariant traceability', () => {
         { path: 'tests/auth-iat.test.ts', text: 'INV-16 pure iat check' },
         { path: 'tests/auth-principal.test.ts', text: 'INV-17 principals never cross' },
         { path: 'tests/readings-inv19.test.ts', text: 'INV-19 Idempotency-Key readings' },
+        { path: 'tests/billing-run-inv18.test.ts', text: 'INV-18 billing run dump-gate' },
         { path: 'tests/extra.test.ts', text: `it('${unknown}', () => {})` },
       ]),
     ).toThrow(/missing from tests\/invariants.md/)

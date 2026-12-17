@@ -19,6 +19,7 @@ import {
   serverOnlyRoutes,
 } from '@swums/api-contract'
 import { callbackImplementations } from '../apps/api/src/modules/payments'
+import { adminBillingRunImplementations } from '../apps/api/src/routes/admin-billing-runs'
 import { adminCorrectionImplementations } from '../apps/api/src/routes/admin-corrections'
 import { adminPaymentImplementations } from '../apps/api/src/routes/admin-payments'
 import { deadLetterImplementations } from '../apps/api/src/routes/dead-letters'
@@ -37,6 +38,7 @@ const landedImplementations = [
   ...adminCorrectionImplementations,
   ...stkPushImplementations,
   ...readingsImplementations,
+  ...adminBillingRunImplementations,
 ]
 
 describe('health and OpenAPI', () => {
@@ -101,6 +103,16 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('reviewReading')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('createAdminReading')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('importReadings')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listBillingRuns')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createBillingRun')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getBillingRun')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listBillingRunItems')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('calculateBillingRun')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('approveBillingRun')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('postBillingRun')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('cancelBillingRun')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listAdminInvoices')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getAdminInvoice')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
@@ -108,17 +120,12 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /admin/accounts/{accountId} (B3.03)",
         "GET /admin/accounts/{accountId}/ledger (B1.11)",
         "GET /admin/approvals (B3.03)",
-        "GET /admin/billing-runs (B2.06)",
-        "GET /admin/billing-runs/{id} (B2.06)",
-        "GET /admin/billing-runs/{id}/items (B2.06)",
         "GET /admin/billing-settings (B3.03)",
         "GET /admin/customers (B3.03)",
         "GET /admin/customers/{id} (B3.03)",
         "GET /admin/dashboard (B3.03)",
         "GET /admin/disconnections (B2.09)",
         "GET /admin/imports/accounts/template (B3.04)",
-        "GET /admin/invoices (B2.06)",
-        "GET /admin/invoices/{id} (B2.06)",
         "GET /admin/late-fees (B2.09)",
         "GET /admin/meters (B3.03)",
         "GET /admin/notifications (B2.02)",
@@ -140,12 +147,7 @@ describe('501 stubs for unimplemented routes', () => {
         "PATCH /portal/me (B3.01)",
         "POST /admin/accounts/{accountId}/meter-swaps (B3.03)",
         "POST /admin/approvals/{id}/decide (B3.03)",
-        "POST /admin/billing-runs (B2.06)",
-        "POST /admin/billing-runs/{id}/approve (B2.06)",
-        "POST /admin/billing-runs/{id}/calculate (B2.06)",
-        "POST /admin/billing-runs/{id}/cancel (B2.06)",
         "POST /admin/billing-runs/{id}/dispatch (B2.08)",
-        "POST /admin/billing-runs/{id}/post (B2.06)",
         "POST /admin/customers/{id}/data-rights (B3.03)",
         "POST /admin/imports/accounts/confirm (B3.04)",
         "POST /admin/imports/accounts/preview (B3.04)",

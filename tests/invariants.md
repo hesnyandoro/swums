@@ -26,6 +26,8 @@ Traceability catalog for the consolidated build plan, Section 6. CI checks that 
 
 `INV-19` is implemented by B2.01 in `apps/api/src/modules/readings/` and tagged in `tests/readings-inv19.test.ts`: `Idempotency-Key` / `client_reading_id` upserts return the stored record without duplicates; a second distinct key for the same meter and round is `PENDING` with `DUPLICATE`; approving supersedes peers and reread sets `REREAD_REQUESTED`; a billing run past `DRAFT` returns `PERIOD_LOCKED`; the server recomputes consumption with rollover `(10^dial_digits − previous) + current`, negative, and high-consumption flags; dial values keep up to 3 decimals (`NUMERIC(12,3)`, D5); photo upload uses an injectable R2 presign stub.
 
+`INV-18` is implemented by B2.06 in `apps/api/src/modules/billing/` (`run.ts`, `dump-gate.ts`, `cron.ts`) and tagged in `tests/billing-run-inv18.test.ts`: DRAFT→CALCULATING→CALCULATED→APPROVED→POSTED with illegal transitions rejected; at most one non-cancelled run per `billing_period`; calculate and post are idempotent; accounts without an approved reading are `SKIPPED_NEEDS_READING` and bill once the reading is approved; invoice totals match B1.06/B1.07 tariff and catch-up; a single admin can approve, but with two active admins the initiator cannot; posting is blocked without a verified R2 dump from the last 2 hours unless an audited non-empty `dump_override_reason` is supplied; each account post writes the `INVOICE` ledger entry, FIFO-allocates existing credit, and inserts a BILL SMS outbox row (PDF remains pending via null `pdf_r2_key` for B2.08). Cron on the 1st only creates a DRAFT and never posts or sends bills.
+
 Every other invariant is pending its owning item.
 
 | ID | Status | Owning item | Invariant |
@@ -47,7 +49,7 @@ Every other invariant is pending its owning item.
 | INV-15 | pending | B2.02 | Notification idempotency: bills and reminders unique per account and period; receipts unique per payment. The sweeper re-enqueues PENDING after 15 minutes. |
 | INV-16 | implemented | B1.10 | Pure iat check: reject only when iat is below floor(linked_at) minus 2 seconds. Link/unlink and client signOut order remain B3.01 / F3.4. |
 | INV-17 | implemented | B1.10 | Staff routes accept only the Access token. /portal/* accepts only the Supabase token. Object-level checks on every portal call. |
-| INV-18 | pending | B2.06 | One non-cancelled billing run per period. Posting is one transaction per account and is blocked without a fresh dump. |
+| INV-18 | implemented | B2.06 | One non-cancelled billing run per period. Posting is one transaction per account and is blocked without a fresh dump (or an audited override). |
 | INV-19 | implemented | B2.01 | Reading ingestion upserts on Idempotency-Key. A second reading is DUPLICATE. A locked period returns PERIOD_LOCKED. The server recomputes consumption. |
 | INV-20 | pending | B2.09 | The disconnection list is a query: a late invoice still unpaid, with notice proof. Unpaid late fees or debit notes alone do not list an account. |
 | INV-21 | pending | B2.10 | Nightly ledger check: balance equals the sum of the ledger; every CONFIRMED payment has a ledger entry; no unallocated credit while an invoice is unpaid. |
