@@ -59,6 +59,12 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Migrate (empty database)
+        run: pnpm db:migrate
+
+      - name: Migrate (idempotent re-run)
+        run: pnpm db:migrate --expect-up-to-date
+
       - name: Test
         run: pnpm test
 
