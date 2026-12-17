@@ -39,6 +39,10 @@
   --text-title--line-height: var(--type-title-line);
   --text-display: var(--type-display-size);
   --text-display--line-height: var(--type-display-line);
+  --text-label: var(--type-label-size);
+  --text-label--line-height: var(--type-label-line);
+  --text-caption: var(--type-caption-size);
+  --text-caption--line-height: var(--type-caption-line);
 
   --spacing: var(--space-4);
   --spacing-tap: var(--tap-target);
@@ -79,4 +83,8 @@ body.reader {
   line-height: var(--type-reading-digits-line);
   font-variant-numeric: var(--font-variant-numeric);
   min-height: var(--tap-target);
+}
+
+.scrim {
+  background: color-mix(in srgb, var(--color-text) 40%, transparent);
 }

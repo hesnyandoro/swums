@@ -10,7 +10,7 @@ Syokimau water utility management: billing, M-Pesa payments, meter readings, and
 | --- | --- | --- |
 | `packages/api-contract` | `@swums/api-contract` | Zod OpenAPI health route, shared types, typed Hono client, committed `openapi.json` |
 | `apps/api` | `@swums/api` | Cloudflare Worker + Hono skeleton (`wrangler.toml`, queue policy) |
-| `apps/web` | `@swums/web` | React + Vite + Tailwind. Three entries: `/` portal (online only), `/admin` staff, `/read` reader |
+| `apps/web` | `@swums/web` | React + Vite + Tailwind. Three entries: `/` portal (online only), `/admin` staff, `/read` reader. Shared components live in `apps/web/src/ui`. `pnpm --filter @swums/web dev` also serves `/dev/` (component gallery); that page is not a production build input. |
 | `db/` | | Forward-only SQL: bootstrap, migrations, grants, and a Supabase-only set. Runner: `pnpm db:migrate` |
 | `db/seed/` | | Deterministic synthetic Schema A fixtures (`pnpm db:seed`). Zero real resident data |
 | `apps/api/src/clock/` | | Test-only as-of clock with production guard (`pnpm check:clock`) |
