@@ -95,6 +95,7 @@ function testEnv(database: string): Env {
     OBJECTS: throwingR2(),
     ASSETS: { fetch: async () => new Response(null, { status: 404 }) } as unknown as Env['ASSETS'],
     MPESA_INBOX: { send: vi.fn() } as unknown as Env['MPESA_INBOX'],
+    SMS_OUTBOX: { send: vi.fn() } as unknown as Env['SMS_OUTBOX'],
     ENVIRONMENT: 'test',
     RESIDENT_SIGNIN_ENABLED: 'false',
     AS_OF_CLOCK_ENABLED: 'true',

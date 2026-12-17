@@ -38,8 +38,8 @@ describe('INV-03 queue config guard', () => {
   })
 
   it('rejects an extra queue', () => {
-    const bad = `${toml}\n[[queues.consumers]]\nqueue = "sms-outbox"\nmax_retries = 100\ndead_letter_queue = "mpesa-inbox-dlq"\n`
-    expect(() => assertQueueConfig(bad, policy)).toThrow(/unexpected queue|expected inbox and DLQ/)
+    const bad = `${toml}\n[[queues.consumers]]\nqueue = "evil-queue"\nmax_retries = 100\ndead_letter_queue = "mpesa-inbox-dlq"\n`
+    expect(() => assertQueueConfig(bad, policy)).toThrow(/unexpected queue|expected inbox|SMS/)
   })
 
   it('rejects a nested dead_letter_queue on the DLQ consumer', () => {

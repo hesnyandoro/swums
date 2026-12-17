@@ -7,7 +7,13 @@
     "mpesa-inbox-test",
     "mpesa-inbox-test-dlq",
     "mpesa-inbox",
-    "mpesa-inbox-dlq"
+    "mpesa-inbox-dlq",
+    "sms-outbox-local",
+    "sms-outbox-local-dlq",
+    "sms-outbox-test",
+    "sms-outbox-test-dlq",
+    "sms-outbox",
+    "sms-outbox-dlq"
   ],
   "queues": [
     { "name": "mpesa-inbox-local", "messageRetentionSeconds": 1209600, "role": "local inbox (wrangler dev only)" },
@@ -15,13 +21,22 @@
     { "name": "mpesa-inbox-test", "messageRetentionSeconds": 1209600, "role": "test inbox" },
     { "name": "mpesa-inbox-test-dlq", "messageRetentionSeconds": 1209600, "role": "test dead letter" },
     { "name": "mpesa-inbox", "messageRetentionSeconds": 1209600, "role": "production inbox" },
-    { "name": "mpesa-inbox-dlq", "messageRetentionSeconds": 1209600, "role": "production dead letter" }
+    { "name": "mpesa-inbox-dlq", "messageRetentionSeconds": 1209600, "role": "production dead letter" },
+    { "name": "sms-outbox-local", "messageRetentionSeconds": 1209600, "role": "local SMS outbox (wrangler dev only)" },
+    { "name": "sms-outbox-local-dlq", "messageRetentionSeconds": 1209600, "role": "local SMS dead letter (wrangler dev only)" },
+    { "name": "sms-outbox-test", "messageRetentionSeconds": 1209600, "role": "test SMS outbox" },
+    { "name": "sms-outbox-test-dlq", "messageRetentionSeconds": 1209600, "role": "test SMS dead letter" },
+    { "name": "sms-outbox", "messageRetentionSeconds": 1209600, "role": "production SMS outbox" },
+    { "name": "sms-outbox-dlq", "messageRetentionSeconds": 1209600, "role": "production SMS dead letter" }
   ],
   "environments": {
     "local": {
       "inbox": "mpesa-inbox-local",
       "deadLetterQueue": "mpesa-inbox-local-dlq",
       "producerBinding": "MPESA_INBOX",
+      "smsOutbox": "sms-outbox-local",
+      "smsDeadLetterQueue": "sms-outbox-local-dlq",
+      "smsProducerBinding": "SMS_OUTBOX",
       "maxRetries": 100,
       "messageRetentionSeconds": 1209600
     },
@@ -29,6 +44,9 @@
       "inbox": "mpesa-inbox-test",
       "deadLetterQueue": "mpesa-inbox-test-dlq",
       "producerBinding": "MPESA_INBOX",
+      "smsOutbox": "sms-outbox-test",
+      "smsDeadLetterQueue": "sms-outbox-test-dlq",
+      "smsProducerBinding": "SMS_OUTBOX",
       "maxRetries": 100,
       "messageRetentionSeconds": 1209600
     },
@@ -36,6 +54,9 @@
       "inbox": "mpesa-inbox",
       "deadLetterQueue": "mpesa-inbox-dlq",
       "producerBinding": "MPESA_INBOX",
+      "smsOutbox": "sms-outbox",
+      "smsDeadLetterQueue": "sms-outbox-dlq",
+      "smsProducerBinding": "SMS_OUTBOX",
       "maxRetries": 100,
       "messageRetentionSeconds": 1209600
     }
@@ -45,6 +66,13 @@
     "producerBinding": "MPESA_INBOX",
     "maxRetries": 100,
     "deadLetterQueue": "mpesa-inbox-dlq",
+    "messageRetentionSeconds": 1209600
+  },
+  "smsOutbox": {
+    "name": "sms-outbox",
+    "producerBinding": "SMS_OUTBOX",
+    "maxRetries": 100,
+    "deadLetterQueue": "sms-outbox-dlq",
     "messageRetentionSeconds": 1209600
   },
   "deadLetter": {
