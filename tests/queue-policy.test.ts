@@ -39,7 +39,15 @@ describe('INV-03 queue config guard', () => {
 
   it('rejects an extra queue', () => {
     const bad = `${toml}\n[[queues.consumers]]\nqueue = "sms-outbox"\nmax_retries = 100\ndead_letter_queue = "mpesa-inbox-dlq"\n`
-    expect(() => assertQueueConfig(bad, policy)).toThrow(/unexpected queue|expected one/)
+    expect(() => assertQueueConfig(bad, policy)).toThrow(/unexpected queue|expected inbox and DLQ/)
+  })
+
+  it('rejects a nested dead_letter_queue on the DLQ consumer', () => {
+    const bad = toml.replace(
+      /queue = "mpesa-inbox-dlq"\nmax_batch_size = 10\nmax_retries = 100/,
+      'queue = "mpesa-inbox-dlq"\nmax_batch_size = 10\nmax_retries = 100\ndead_letter_queue = "mpesa-inbox-dlq"',
+    )
+    expect(() => assertQueueConfig(bad, policy)).toThrow(/nested dead_letter_queue/)
   })
 
   it('rejects a Hyperdrive id shared by test and production', () => {

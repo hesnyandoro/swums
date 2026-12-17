@@ -2,7 +2,9 @@
 
 Traceability catalog for the consolidated build plan, Section 6. CI checks that `INV-01` through `INV-21` each have a row, that every `implemented` row has a tagged test, and that every `INV-xx` tag in tests is a row in this file.
 
-`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off). B1.04 extends that guard so test and production do not share Hyperdrive configs, R2 buckets, or queues, and so the production as-of clock stays off. B1.13 adds the inbox retry delay sequence (`message.retry({ delaySeconds })` with 1, 2, 5, 10, 30 minutes then hourly) in `apps/api/src/modules/payments/retry.ts` and `inbox-consumer.ts`, tagged in `tests/ingestion-inv01-inv03.test.ts`. The R2 DLQ consumer remains B1.14.
+`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off). B1.04 extends that guard so test and production do not share Hyperdrive configs, R2 buckets, or queues, and so the production as-of clock stays off. B1.13 adds the inbox retry delay sequence (`message.retry({ delaySeconds })` with 1, 2, 5, 10, 30 minutes then hourly) in `apps/api/src/modules/payments/retry.ts` and `inbox-consumer.ts`, tagged in `tests/ingestion-inv01-inv03.test.ts`. B1.14 adds the DLQ side in `apps/api/src/modules/payments/dlq.ts` (tagged in `tests/dead-letters-inv03-inv04.test.ts` and `tests/queue-policy.test.ts`): the DLQ consumer writes `dead-letter/<queue>/YYYY-MM-DD/<id>.json` to R2 and never touches Postgres.
+
+`INV-04` is implemented by B1.14 in `apps/api/src/modules/payments/dead-letters.ts` and tagged in `tests/dead-letters-inv03-inv04.test.ts`: listing reads R2 only (works with Hyperdrive throwing), replay re-enqueues the original inbox message and writes a `dead-letter-handled/` marker, dismiss requires a reason and never rewrites the dead-letter object. Cleanup of handled objects after ~12 months remains B2.10.
 
 `INV-09` is implemented by B1.06 in `apps/api/src/modules/billing/` and tagged in `tests/billing-tariff.test.ts`: the §7.1 golden water-charge table, §11 (1) and (2) rounding (720.135 → 720; 787.5 → 788), and the catch-up amounts 6,740, 4,748, 4,970, 10,110 and 1,200 priced from their slice day counts.
 
@@ -26,8 +28,8 @@ Every other invariant is pending its owning item.
 | --- | --- | --- | --- |
 | INV-01 | implemented | B1.13 | Atomic ingestion: one transaction locks the account, inserts Payment, posts the ledger entry, allocates, and writes the receipt row; SMS is enqueued only after commit. |
 | INV-02 | implemented | B1.12 | Queue first: raw body to R2, then to mpesa-inbox, both awaited, before Daraja gets success. No Postgres on the request path. Never ctx.waitUntil. |
-| INV-03 | implemented | B1.01, B1.04, B1.13 | Queue retries and DLQ: max_retries 100, 14-day retention, DLQ mpesa-inbox-dlq. CI guard covers config and environment separation; B1.13 inbox consumer uses the 1/2/5/10/30 min then hourly delay sequence. The R2 DLQ consumer remains B1.14. |
-| INV-04 | pending | B1.14 | Dead-letter handled state lives in R2 under dead-letter-handled/. The object is never rewritten. Cleanup removes only handled objects after about 12 months. |
+| INV-03 | implemented | B1.01, B1.04, B1.13, B1.14 | Queue retries and DLQ: max_retries 100, 14-day retention, env-separated DLQs. CI guard covers config and environment separation; B1.13 inbox consumer uses the 1/2/5/10/30 min then hourly delay sequence; B1.14 DLQ consumer writes R2 dead-letter objects (no Postgres). |
+| INV-04 | implemented | B1.14 | Dead-letter handled state lives in R2 under dead-letter-handled/. The object is never rewritten. Listing uses R2 only. Cleanup of handled objects after about 12 months remains B2.10. |
 | INV-05 | implemented | B1.08 | Append-only ledger, allocations, and posted invoices. app_rw has INSERT and SELECT only on the protected tables. |
 | INV-06 | implemented | B1.08 | ADJUSTMENT, DEPOSIT_OFFSET, and REFUND are rejected at launch. No deposit. |
 | INV-07 | implemented | B1.11 | Allocation is oldest first, invoices then late fees, with the available-credit formula, locking accounts in id order. |

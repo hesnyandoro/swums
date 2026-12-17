@@ -15,6 +15,7 @@ describe('invariant traceability', () => {
     expect(catalog.get('INV-01')?.status).toBe('implemented')
     expect(catalog.get('INV-02')?.status).toBe('implemented')
     expect(catalog.get('INV-03')?.status).toBe('implemented')
+    expect(catalog.get('INV-04')?.status).toBe('implemented')
     expect(catalog.get('INV-05')?.status).toBe('implemented')
     expect(catalog.get('INV-06')?.status).toBe('implemented')
     expect(catalog.get('INV-07')?.status).toBe('implemented')
@@ -47,6 +48,7 @@ describe('invariant traceability', () => {
         { path: 'tests/ingestion-inv01-inv03.test.ts', text: 'INV-01 atomic ingestion INV-03 retry' },
         { path: 'tests/callbacks-inv02.test.ts', text: 'INV-02 R2-before-queue ordering' },
         { path: 'tests/queue-policy.test.ts', text: 'INV-03 queue config guard' },
+        { path: 'tests/dead-letters-inv03-inv04.test.ts', text: 'INV-03 DLQ INV-04 markers' },
         { path: 'tests/schema-b.test.ts', text: 'INV-05 append-only INV-06 blocked types' },
         { path: 'tests/billing-tariff.test.ts', text: 'INV-09 golden water-charge table' },
         { path: 'tests/billing-catchup.test.ts', text: 'INV-10 golden catch-up cases' },
