@@ -2,7 +2,11 @@
 
 Traceability catalog for the consolidated build plan, Section 6. CI checks that `INV-01` through `INV-21` each have a row, that every `implemented` row has a tagged test, and that every `INV-xx` tag in tests is a row in this file.
 
-`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off). The retry delay sequence and the DLQ consumer remain B1.13 and B1.14. Every other invariant is pending its owning item.
+`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off). The retry delay sequence and the DLQ consumer remain B1.13 and B1.14.
+
+`INV-09` is implemented by B1.06 in `apps/api/src/modules/billing/` and tagged in `tests/billing-tariff.test.ts`: the §7.1 golden water-charge table, §11 (1) and (2) rounding (720.135 → 720; 787.5 → 788), and the catch-up amounts 6,740, 4,748, 4,970, 10,110 and 1,200 priced from their slice day counts. Turning reading dates into 25th-to-25th slices and `round_date` stays with B1.07 (`INV-10`).
+
+Every other invariant is pending its owning item.
 
 | ID | Status | Owning item | Invariant |
 | --- | --- | --- | --- |
@@ -14,7 +18,7 @@ Traceability catalog for the consolidated build plan, Section 6. CI checks that 
 | INV-06 | pending | B1.08 | ADJUSTMENT, DEPOSIT_OFFSET, and REFUND are rejected at launch. No deposit. |
 | INV-07 | pending | B1.11 | Allocation is oldest first, invoices then late fees, with the available-credit formula, locking accounts in id order. |
 | INV-08 | pending | B1.17 | A waiver reverses allocations, posts the credit note, sets WAIVED, and re-runs allocation in one transaction. A second waiver is rejected. |
-| INV-09 | pending | B1.06 | Money is NUMERIC, never a float. The invoice total rounds half-up to whole shillings, with a ROUNDING line. |
+| INV-09 | implemented | B1.06 | Money is NUMERIC, never a float. The invoice total rounds half-up to whole shillings, with a ROUNDING line. |
 | INV-10 | pending | B1.07 | Catch-up billing: one invoice, one WATER line per 25th-to-25th slice, remainder on the last slice. |
 | INV-11 | pending | B2.09 | Late-fee lateness uses the start of the day after the due date in Africa/Nairobi. Only the invoice counts. One fee per invoice. |
 | INV-12 | pending | B2.09 | Late-fee safe-to-run gates: queue backlog or open dead letters, undismissed UNMATCHED, and statement coverage. Skip reason is logged. |
