@@ -15,6 +15,7 @@ export { postLedgerEntry } from './post'
 export { accountBalance } from './balance'
 export { lockAccount, lockAccounts } from './lock'
 export { allocateAccount } from './allocate'
+export { reverseAllocationsForCredits, reverseAllocationsForDebit } from './reverse'
 export { invoicePaymentStatus, hasUnallocatedCreditWhileUnpaid } from './status'
 export type {
   AllocateAccountResult,
@@ -24,4 +25,5 @@ export type {
   PostLedgerEntryResult,
   SqlClient,
 } from './types'
+export type { ReversedAllocation } from './reverse'
 export type { DerivedPaymentStatus } from './status'

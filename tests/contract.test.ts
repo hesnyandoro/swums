@@ -19,6 +19,7 @@ import {
   serverOnlyRoutes,
 } from '@swums/api-contract'
 import { callbackImplementations } from '../apps/api/src/modules/payments'
+import { adminCorrectionImplementations } from '../apps/api/src/routes/admin-corrections'
 import { adminPaymentImplementations } from '../apps/api/src/routes/admin-payments'
 import { deadLetterImplementations } from '../apps/api/src/routes/dead-letters'
 import { meImplementations } from '../apps/api/src/routes/me'
@@ -33,6 +34,7 @@ const landedImplementations = [
   ...callbackImplementations,
   ...deadLetterImplementations,
   ...adminPaymentImplementations,
+  ...adminCorrectionImplementations,
   ...stkPushImplementations,
   ...readingsImplementations,
 ]
@@ -71,7 +73,8 @@ describe('501 stubs for unimplemented routes', () => {
     const unimplemented = listUnimplementedRoutes(landedImplementations)
     expect(unimplemented.length).toBeGreaterThan(0)
     expect(unimplemented.every((route) => route.operationId && route.owner && route.path)).toBe(true)
-    // Health, B1.10 me, B1.12 callbacks, B1.14 dead letters, and B1.15 payments ops are implemented.
+    // Health, B1.10 me, B1.12 callbacks, B1.14 dead letters, B1.15 payments ops,
+    // and B1.17 corrections are implemented.
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getHealth')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getAdminMe')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getReaderMe')
@@ -84,6 +87,10 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('assignPayment')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('dismissPayment')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('createManualPayment')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createPaymentCorrection')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createCreditNote')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createDebitNote')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('waiveLateFee')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('createStkPush')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getPortalPaymentIntent')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getReaderRoute')
@@ -131,8 +138,6 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /s/{token}/balance (B2.08)",
         "GET /s/{token}/pdf (B2.08)",
         "PATCH /portal/me (B3.01)",
-        "POST /admin/accounts/{accountId}/credit-notes (B1.17)",
-        "POST /admin/accounts/{accountId}/debit-notes (B1.17)",
         "POST /admin/accounts/{accountId}/meter-swaps (B3.03)",
         "POST /admin/approvals/{id}/decide (B3.03)",
         "POST /admin/billing-runs (B2.06)",
@@ -146,9 +151,7 @@ describe('501 stubs for unimplemented routes', () => {
         "POST /admin/imports/accounts/preview (B3.04)",
         "POST /admin/invoices/{id}/no-late-fee (B2.09)",
         "POST /admin/late-fee-job/run (B2.09)",
-        "POST /admin/late-fees/{id}/waive (B1.17)",
         "POST /admin/notifications/manual (B2.02)",
-        "POST /admin/payments/{id}/corrections (B1.17)",
         "POST /admin/statements/import (B2.04)",
         "POST /admin/tariffs/{id}/publish (B3.03)",
         "POST /cb/dlr/{token} (B2.03)",

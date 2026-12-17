@@ -29,6 +29,7 @@ import {
   type MpesaInboxMessage,
 } from './modules/payments'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
+import { adminCorrectionImplementations } from './routes/admin-corrections'
 import { adminPaymentImplementations } from './routes/admin-payments'
 import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
@@ -40,6 +41,7 @@ export {
   meImplementations,
   deadLetterImplementations,
   adminPaymentImplementations,
+  adminCorrectionImplementations,
   readingsImplementations,
   stkPushImplementations,
 }
@@ -80,6 +82,11 @@ export function createApp(options: CreateAppOptions = {}) {
     // B1.15: unmatched assign/dismiss vs manual CASH/BANK vs list (distinct permissions).
     app.use('/admin/payments/*/assign', requirePermission('payments:assign'))
     app.use('/admin/payments/*/dismiss', requirePermission('payments:assign'))
+    // B1.17: corrections need payments:write (ADMIN / BILLING_CLERK).
+    app.use('/admin/payments/*/corrections', requirePermission('payments:write'))
+    app.use('/admin/accounts/*/credit-notes', requirePermission('payments:write'))
+    app.use('/admin/accounts/*/debit-notes', requirePermission('payments:write'))
+    app.use('/admin/late-fees/*/waive', requirePermission('payments:write'))
     app.use(
       '/admin/payments',
       createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
@@ -109,6 +116,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...callbackImplementations,
       ...deadLetterImplementations,
       ...adminPaymentImplementations,
+      ...adminCorrectionImplementations,
       ...stkPushImplementations,
       ...readingsImplementations,
     ]),
