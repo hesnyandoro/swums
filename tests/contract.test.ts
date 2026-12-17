@@ -1,5 +1,5 @@
-import { createApiClient, createContractApp, renderOpenApiDocument } from '@swums/api-contract'
 import {
+  SPEC_NAMED_ERROR_CODES,
   ERROR_CODES,
   ErrorEnvelopeSchema,
   LedgerMoneySchema,
@@ -7,6 +7,16 @@ import {
   PrincipalSchema,
   ReadingStatusSchema,
   WholeShillingsSchema,
+  contractRoutes,
+  createApiClient,
+  createContractApp,
+  createMockHandlers,
+  frontendRoutes,
+  healthImplementation,
+  listContractRoutes,
+  listUnimplementedRoutes,
+  renderOpenApiDocument,
+  serverOnlyRoutes,
 } from '@swums/api-contract'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -26,8 +36,154 @@ describe('health and OpenAPI', () => {
   it('matches the committed openapi.json', () => {
     const committed = readFileSync(resolve('packages/api-contract/openapi.json'), 'utf8')
     expect(renderOpenApiDocument()).toBe(committed)
-    const document = JSON.parse(committed) as { paths?: Record<string, unknown> }
-    expect(Object.keys(document.paths ?? {})).toEqual(['/health'])
+  })
+
+  it('covers every route group in openapi.json', () => {
+    const document = JSON.parse(renderOpenApiDocument()) as { paths: Record<string, unknown> }
+    const paths = Object.keys(document.paths)
+    expect(paths).toContain('/health')
+    expect(paths.some((path) => path.startsWith('/read/api/'))).toBe(true)
+    expect(paths.some((path) => path.startsWith('/portal/'))).toBe(true)
+    expect(paths.some((path) => path.startsWith('/admin/'))).toBe(true)
+    expect(paths.some((path) => path.startsWith('/s/'))).toBe(true)
+    expect(paths.some((path) => path.startsWith('/hooks/'))).toBe(true)
+    expect(paths.some((path) => path.startsWith('/cb/'))).toBe(true)
+  })
+})
+
+describe('501 stubs for unimplemented routes', () => {
+  it('lists every contract route that is not yet implemented', () => {
+    const unimplemented = listUnimplementedRoutes()
+    expect(unimplemented.length).toBeGreaterThan(0)
+    expect(unimplemented.every((route) => route.operationId && route.owner && route.path)).toBe(true)
+    // Health is registered by createContractApp; it must not appear as unimplemented.
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getHealth')
+    // Snapshot of the clean list for later items to tick off.
+    expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
+      [
+        "GET /admin/accounts (B3.03)",
+        "GET /admin/accounts/{accountId} (B3.03)",
+        "GET /admin/accounts/{accountId}/ledger (B1.11)",
+        "GET /admin/approvals (B3.03)",
+        "GET /admin/billing-runs (B2.06)",
+        "GET /admin/billing-runs/{id} (B2.06)",
+        "GET /admin/billing-runs/{id}/items (B2.06)",
+        "GET /admin/billing-settings (B3.03)",
+        "GET /admin/customers (B3.03)",
+        "GET /admin/customers/{id} (B3.03)",
+        "GET /admin/dashboard (B3.03)",
+        "GET /admin/dead-letters (B1.14)",
+        "GET /admin/disconnections (B2.09)",
+        "GET /admin/imports/accounts/template (B3.04)",
+        "GET /admin/invoices (B2.06)",
+        "GET /admin/invoices/{id} (B2.06)",
+        "GET /admin/late-fees (B2.09)",
+        "GET /admin/me (B1.10)",
+        "GET /admin/meters (B3.03)",
+        "GET /admin/notifications (B2.02)",
+        "GET /admin/payments (B1.15)",
+        "GET /admin/readings (B2.01)",
+        "GET /admin/reports/{report} (B3.02)",
+        "GET /admin/reports/{report}/csv (B3.02)",
+        "GET /admin/statements/{id}/reconciliation (B2.04)",
+        "GET /admin/tariffs (B3.03)",
+        "GET /admin/tariffs/{id} (B3.03)",
+        "GET /portal/accounts (B3.01)",
+        "GET /portal/accounts/{accountId}/dashboard (B3.01)",
+        "GET /portal/accounts/{accountId}/invoices (B3.01)",
+        "GET /portal/accounts/{accountId}/invoices/{invoiceId} (B3.01)",
+        "GET /portal/accounts/{accountId}/invoices/{invoiceId}/pdf (B3.01)",
+        "GET /portal/accounts/{accountId}/payments (B3.01)",
+        "GET /portal/me (B3.01)",
+        "GET /portal/payment-intents/{intentId} (B1.16)",
+        "GET /read/api/me (B1.10)",
+        "GET /read/api/readings (B2.01)",
+        "GET /read/api/route (B2.01)",
+        "GET /s/{token} (B2.08)",
+        "GET /s/{token}/balance (B2.08)",
+        "GET /s/{token}/pdf (B2.08)",
+        "PATCH /portal/me (B3.01)",
+        "POST /admin/accounts/{accountId}/credit-notes (B1.17)",
+        "POST /admin/accounts/{accountId}/debit-notes (B1.17)",
+        "POST /admin/accounts/{accountId}/meter-swaps (B3.03)",
+        "POST /admin/approvals/{id}/decide (B3.03)",
+        "POST /admin/billing-runs (B2.06)",
+        "POST /admin/billing-runs/{id}/approve (B2.06)",
+        "POST /admin/billing-runs/{id}/calculate (B2.06)",
+        "POST /admin/billing-runs/{id}/cancel (B2.06)",
+        "POST /admin/billing-runs/{id}/dispatch (B2.08)",
+        "POST /admin/billing-runs/{id}/post (B2.06)",
+        "POST /admin/customers/{id}/data-rights (B3.03)",
+        "POST /admin/dead-letters/dismiss (B1.14)",
+        "POST /admin/dead-letters/replay (B1.14)",
+        "POST /admin/imports/accounts/confirm (B3.04)",
+        "POST /admin/imports/accounts/preview (B3.04)",
+        "POST /admin/invoices/{id}/no-late-fee (B2.09)",
+        "POST /admin/late-fee-job/run (B2.09)",
+        "POST /admin/late-fees/{id}/waive (B1.17)",
+        "POST /admin/notifications/manual (B2.02)",
+        "POST /admin/payments (B1.15)",
+        "POST /admin/payments/{id}/assign (B1.15)",
+        "POST /admin/payments/{id}/corrections (B1.17)",
+        "POST /admin/payments/{id}/dismiss (B1.15)",
+        "POST /admin/readings (B2.01)",
+        "POST /admin/readings/import (B2.01)",
+        "POST /admin/readings/{id}/review (B2.01)",
+        "POST /admin/statements/import (B2.04)",
+        "POST /admin/tariffs/{id}/publish (B3.03)",
+        "POST /cb/daraja/c2b/{token} (B1.12)",
+        "POST /cb/daraja/stk/{token} (B1.12)",
+        "POST /cb/dlr/{token} (B2.03)",
+        "POST /hooks/before-user-created (B2.05)",
+        "POST /hooks/send-sms (B2.05)",
+        "POST /portal/accounts/{accountId}/stk-push (B1.16)",
+        "POST /portal/link (B3.01)",
+        "POST /read/api/readings (B2.01)",
+        "POST /read/api/readings/{readingId}/photo-upload (B2.01)",
+        "PUT /admin/billing-settings (B3.03)",
+      ]
+    `)
+  })
+
+  it('answers 501 with NOT_IMPLEMENTED for every unimplemented route', async () => {
+    const app = createContractApp()
+    const unimplemented = listUnimplementedRoutes()
+    expect(unimplemented.length).toBe(listContractRoutes().length - 1)
+
+    for (const route of unimplemented) {
+      const path = route.path
+        .replace('{accountId}', '20000000-0000-4000-8000-000000000001')
+        .replace('{invoiceId}', '60000000-0000-4000-8000-000000000001')
+        .replace('{intentId}', 'a0000000-0000-4000-8000-000000000001')
+        .replace('{readingId}', '50000000-0000-4000-8000-000000000001')
+        .replace('{report}', 'collections-by-day')
+        .replace('{token}', 'example-path-token-not-a-real-secret')
+        .replace('{id}', '10000000-0000-4000-8000-000000000001')
+      const response = await app.request(`http://127.0.0.1${path}`, { method: route.method })
+      expect(response.status, `${route.method} ${route.path}`).toBe(501)
+      const body = (await response.json()) as { error: { code: string; message: string } }
+      expect(body.error.code).toBe('NOT_IMPLEMENTED')
+      expect(body.error.message).toContain(route.operationId)
+      expect(body.error.message).toContain(route.owner)
+    }
+  })
+
+  it('keeps health implemented and leaves hooks/callbacks out of the frontend client surface', () => {
+    expect(listUnimplementedRoutes([healthImplementation]).map((r) => r.operationId)).not.toContain('getHealth')
+    expect(serverOnlyRoutes.every((route) => route.path.startsWith('/hooks/') || route.path.startsWith('/cb/'))).toBe(
+      true,
+    )
+    expect(frontendRoutes.some((route) => route.path.startsWith('/hooks/') || route.path.startsWith('/cb/'))).toBe(
+      false,
+    )
+    expect(contractRoutes.length).toBe(frontendRoutes.length + serverOnlyRoutes.length)
+  })
+})
+
+describe('MSW mocks', () => {
+  it('builds one handler per frontend route from example payloads', () => {
+    const handlers = createMockHandlers({ baseUrl: 'http://127.0.0.1' })
+    expect(handlers.length).toBe(frontendRoutes.length)
   })
 })
 
@@ -55,15 +211,12 @@ describe('shared types', () => {
       }).success,
     ).toBe(true)
     expect(PrincipalSchema.safeParse({ kind: 'customer', customer_id: 'not-a-uuid' }).success).toBe(false)
-    expect(PrincipalSchema.safeParse({ kind: 'staff', email: 'not-an-email', role: 'admin' }).success).toBe(
-      false,
-    )
+    expect(PrincipalSchema.safeParse({ kind: 'staff', email: 'not-an-email', role: 'admin' }).success).toBe(false)
   })
 
   it('names the spec error codes and the reading and payment statuses', () => {
-    expect(ERROR_CODES).toEqual(
-      expect.arrayContaining(['PERIOD_LOCKED', 'DUPLICATE', 'INTENT_MISMATCH']),
-    )
+    expect(SPEC_NAMED_ERROR_CODES).toEqual(['PERIOD_LOCKED', 'DUPLICATE', 'INTENT_MISMATCH'])
+    expect(ERROR_CODES).toEqual(expect.arrayContaining([...SPEC_NAMED_ERROR_CODES, 'NOT_IMPLEMENTED']))
     expect(ReadingStatusSchema.safeParse('REREAD_REQUESTED').success).toBe(true)
     expect(ReadingStatusSchema.safeParse('CONFLICT').success).toBe(false)
     expect(PaymentStatusSchema.safeParse('UNMATCHED').success).toBe(true)
