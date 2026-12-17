@@ -2,13 +2,58 @@
 
 import { createContractApp } from '@swums/api-contract'
 import { Hono } from 'hono'
+import {
+  createPortalAuthMiddleware,
+  createStaffAuthMiddleware,
+  requirePermission,
+  resolveAuthServices,
+  type AuthServices,
+  type AuthVariables,
+  type CreateAuthServicesOptions,
+} from './auth'
 import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
+import { meImplementations } from './routes/me'
 
-export function createApp() {
-  const app = new Hono()
+export type { Env }
+export { meImplementations }
+export * from './auth'
+
+export interface CreateAppOptions extends CreateAuthServicesOptions {
+  /** When false, skip mounting auth middleware (contract-only smoke). Default true. */
+  enableAuth?: boolean
+}
+
+export function createApp(options: CreateAppOptions = {}) {
+  const enableAuth = options.enableAuth !== false
+  const authOptions: CreateAuthServicesOptions = {
+    services: options.services,
+    access: options.access,
+    customerAuth: options.customerAuth,
+    staffUsers: options.staffUsers,
+    customerLinks: options.customerLinks,
+    customerIssuer: options.customerIssuer,
+    accessIssuer: options.accessIssuer,
+    env: options.env,
+  }
+  const services: AuthServices = resolveAuthServices(authOptions)
+
+  const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>()
   app.use('*', crossSiteWriteGuard)
-  app.route('/', createContractApp())
+
+  if (enableAuth) {
+    const staffAuth = createStaffAuthMiddleware(services)
+    const portalAuth = createPortalAuthMiddleware(services)
+
+    app.use('/admin/*', staffAuth)
+    // Desk roles only on /admin/*; READER is limited to /read/api/* (spec §9.1).
+    app.use('/admin/*', requirePermission('staff:me'))
+    app.use('/read/api/*', staffAuth)
+    app.use('/read/api/*', requirePermission('reader:sync'))
+    app.use('/portal/*', portalAuth)
+  }
+
+  app.route('/', createContractApp(meImplementations))
   return app
 }
 
