@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Account } from '@swums/api-contract'
-import { Button } from '../ui'
+import { Button } from '../ui/button'
 import { usePortalCopy } from './copy'
 import { PortalIcon } from './icons'
 

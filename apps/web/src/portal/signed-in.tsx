@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router'
-import { ErrorState, LoadingState } from '../ui'
+import { ErrorState, LoadingState } from '../ui/states'
 import { PortalApiError } from './api'
 import { usePortalMe } from './data'
 import { useOnline } from './online'

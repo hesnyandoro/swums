@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { TextInput } from '../../ui'
+import { TextInput } from '../../ui/text-input'
 import { linkPortalAccount, PortalApiError } from '../api'
 import { usePortalCopy } from '../copy'
 import { PortalFrame, WideButton } from '../frame'

@@ -1,4 +1,4 @@
-import { Money } from '../ui'
+import { Money } from '../ui/money'
 import { payableWholeShillings } from './money'
 
 /** Ledger balance as KSh. Whole shillings drop the trailing cents. */

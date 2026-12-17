@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { ErrorState, LoadingState } from '../../ui'
+import { ErrorState, LoadingState } from '../../ui/states'
 import { usePortalCopy } from '../copy'
 import { usePortalAccount } from '../data'
 import { formatLocalPhone } from '../phone'

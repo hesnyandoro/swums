@@ -1,10 +1,11 @@
-import { EmptyState, ErrorState, LoadingState, Money, StatusBadge } from '../../ui'
+import { DateTime, Money } from '../../ui/money'
+import { EmptyState, ErrorState, LoadingState } from '../../ui/states'
+import { StatusBadge } from '../../ui/status-badge'
 import { usePortalCopy } from '../copy'
 import { usePortalAccount, useReceipts } from '../data'
 import { PortalFrame } from '../frame'
 import { useOnline } from '../online'
 import { AccountSwitcher } from '../switcher'
-import { DateTime } from '../../ui'
 
 function receiptBadge(status: 'UNMATCHED' | 'CONFIRMED' | 'REVERSED'): 'UNMATCHED' | 'PAID' | 'REVERSED' {
   if (status === 'CONFIRMED') return 'PAID'

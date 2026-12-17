@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router'
-import { ErrorState, LoadingState, Money, StatusBadge } from '../../ui'
+import { Money } from '../../ui/money'
+import { ErrorState, LoadingState } from '../../ui/states'
+import { StatusBadge } from '../../ui/status-badge'
 import { BalanceFigure } from '../balance'
 import { usePortalCopy } from '../copy'
 import { useDashboard, useInvoices, usePortalAccount } from '../data'

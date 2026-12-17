@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { ErrorState, LoadingState } from '../../ui'
+import { ErrorState, LoadingState } from '../../ui/states'
 import { PortalApiError } from '../api'
 import { usePortalCopy } from '../copy'
 import { usePortalMe } from '../data'

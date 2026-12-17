@@ -1,5 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router'
-import { EmptyState, ErrorState, LoadingState, Money, StatusBadge } from '../../ui'
+import { Money } from '../../ui/money'
+import { EmptyState, ErrorState, LoadingState } from '../../ui/states'
+import { StatusBadge } from '../../ui/status-badge'
 import { usePortalCopy } from '../copy'
 import { useInvoice, useInvoices, usePortalAccount } from '../data'
 import { formatNairobiDate } from '../format'

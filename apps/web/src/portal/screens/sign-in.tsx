@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Button, OtpInput, TextInput } from '../../ui'
+import { Button } from '../../ui/button'
+import { OtpInput } from '../../ui/otp-input'
+import { TextInput } from '../../ui/text-input'
 import { usePortalCopy } from '../copy'
 import { useCountdown } from '../countdown'
 import { formatCountdown } from '../format'

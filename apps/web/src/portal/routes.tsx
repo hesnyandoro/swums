@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
-import { LoadingState } from '../ui'
+import { LoadingState } from '../ui/states'
 import { createMockCustomerAuth, type CustomerAuthClient, type PortalSession } from './auth'
 import { PortalProvider } from './session'
 
