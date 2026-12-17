@@ -3105,6 +3105,27 @@
           "proof"
         ]
       },
+      "StatementImportPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementImport"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
       "StatementImport": {
         "type": "object",
         "properties": {
@@ -3235,7 +3256,8 @@
         "type": "string",
         "enum": [
           "STATEMENT_ONLY",
-          "PAYMENT_ONLY"
+          "PAYMENT_ONLY",
+          "AMOUNT_MISMATCH"
         ]
       },
       "DeadLetterPage": {
@@ -4094,6 +4116,89 @@
           "uuid",
           "time",
           "name"
+        ]
+      },
+      "CustomAccessTokenResponse": {
+        "type": "object",
+        "properties": {
+          "claims": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "claims"
+        ]
+      },
+      "CustomAccessTokenBody": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "claims": {
+            "type": "object",
+            "properties": {
+              "aud": {
+                "type": "string"
+              },
+              "exp": {
+                "type": "integer"
+              },
+              "iat": {
+                "type": "integer"
+              },
+              "sub": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "email": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "app_metadata": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "user_metadata": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "role": {
+                "type": "string"
+              },
+              "aal": {
+                "type": "string"
+              },
+              "amr": {
+                "type": "array",
+                "items": {}
+              },
+              "session_id": {
+                "type": "string"
+              },
+              "is_anonymous": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "aud",
+              "exp",
+              "iat",
+              "sub",
+              "role"
+            ],
+            "additionalProperties": {}
+          },
+          "authentication_method": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "claims",
+          "authentication_method"
         ]
       },
       "DarajaAck": {
@@ -10957,6 +11062,118 @@
         }
       }
     },
+    "/admin/statements": {
+      "get": {
+        "operationId": "listStatements",
+        "summary": "Lists imported Paybill statements and their covered_through dates (INV-13).",
+        "tags": [
+          "admin"
+        ],
+        "x-swums-owner": "B2.04",
+        "security": [
+          {
+            "cfAccess": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "example": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statements.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "items": [
+                    {
+                      "id": "f3000000-0000-4000-8000-000000000001",
+                      "imported_at": "2027-01-16T08:00:00+03:00",
+                      "imported_by": "clerk@example.com",
+                      "covered_through": "2027-01-15",
+                      "row_count": 12,
+                      "difference_count": 0
+                    }
+                  ],
+                  "next_cursor": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/StatementImportPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing or invalid Access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "NOT_IMPLEMENTED: the contract route exists but its work item has not landed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE or SERVICE_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/statements/import": {
       "post": {
         "operationId": "importStatement",
@@ -13516,8 +13733,18 @@
               }
             }
           },
+          "401": {
+            "description": "UNAUTHENTICATED: invalid Standard Webhooks signature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "429": {
-            "description": "RATE_LIMITED.",
+            "description": "RATE_LIMITED: OTP per-phone / per-IP ceiling; Retry-After set.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13537,7 +13764,7 @@
             }
           },
           "503": {
-            "description": "SERVICE_UNAVAILABLE: Africa's Talking failed; Retry-After set.",
+            "description": "SIGNIN_DISABLED when RESIDENT_SIGNIN_ENABLED is off; SERVICE_UNAVAILABLE when Africa's Talking fails (Retry-After set).",
             "content": {
               "application/json": {
                 "schema": {
@@ -13621,6 +13848,164 @@
                     "message": "Phone is not registered for this estate."
                   }
                 },
+                "schema": {
+                  "$ref": "#/components/schemas/HookError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: invalid Standard Webhooks signature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "NOT_IMPLEMENTED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SIGNIN_DISABLED: RESIDENT_SIGNIN_ENABLED is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hooks/custom-access-token": {
+      "post": {
+        "operationId": "customAccessTokenHook",
+        "summary": "Enrich the resident access token with customer_id, account_ids (D7) and swums_role RESIDENT (spec §9.1).",
+        "tags": [
+          "hooks"
+        ],
+        "x-swums-owner": "B2.05",
+        "security": [
+          {
+            "standardWebhooks": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "user_id": "f5000000-0000-4000-8000-000000000001",
+                "claims": {
+                  "aud": "authenticated",
+                  "exp": 1800000000,
+                  "iat": 1799996400,
+                  "sub": "f5000000-0000-4000-8000-000000000001",
+                  "email": "",
+                  "phone": "+254700000001",
+                  "app_metadata": {
+                    "provider": "phone",
+                    "providers": [
+                      "phone"
+                    ]
+                  },
+                  "user_metadata": {},
+                  "role": "authenticated",
+                  "aal": "aal1",
+                  "amr": [
+                    {
+                      "method": "otp",
+                      "timestamp": 1799996400
+                    }
+                  ],
+                  "session_id": "4b938a09-5372-4177-a314-cfa292099ea2",
+                  "is_anonymous": false
+                },
+                "authentication_method": "otp"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CustomAccessTokenBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated claims for Supabase Auth to mint.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "claims": {
+                    "aud": "authenticated",
+                    "exp": 1800000000,
+                    "iat": 1799996400,
+                    "sub": "f5000000-0000-4000-8000-000000000001",
+                    "email": "",
+                    "phone": "+254700000001",
+                    "app_metadata": {
+                      "provider": "phone",
+                      "providers": [
+                        "phone"
+                      ],
+                      "swums_role": "RESIDENT",
+                      "customer_id": "10000000-0000-4000-8000-000000000001",
+                      "account_ids": [
+                        "20000000-0000-4000-8000-000000000001"
+                      ]
+                    },
+                    "user_metadata": {},
+                    "role": "authenticated",
+                    "aal": "aal1",
+                    "amr": [
+                      {
+                        "method": "otp",
+                        "timestamp": 1799996400
+                      }
+                    ],
+                    "session_id": "4b938a09-5372-4177-a314-cfa292099ea2",
+                    "is_anonymous": false
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CustomAccessTokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: invalid Standard Webhooks signature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Resident sign-in disabled or phone not allowed.",
+            "content": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HookError"
                 }

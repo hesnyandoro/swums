@@ -1,13 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet } from 'react-router'
 import { LOCALES, LOCALE_LABELS, isLocale, useI18n } from '../i18n'
-import { Banner, SyncBar, Toast, type OutboxLabelState } from '../ui'
+import { Banner, Toast } from '../ui/feedback'
+import { SyncBar, type OutboxLabelState } from '../ui/sync-bar'
 import { LoadingState } from '../ui/states'
 import { nairobiTimestamp } from './clock'
-import { compressPhoto } from './compress'
 import { fillReader, readerText, type ReaderKey } from './copy'
 import {
-  IdbOutboxStore,
   createClientReadingId,
   deleteQueued,
   editQueued,
@@ -22,7 +21,11 @@ import {
   type StoredRoute,
 } from './outbox'
 import { indexedDbAvailable, requestPersistentStorage } from './persist'
-import { fetchReaderJson, syncOutbox, toStoredRoute, type SyncTransport } from './sync'
+import type { SyncTransport } from './sync'
+
+function readerSync() {
+  return import('./sync')
+}
 
 export interface ReaderServices {
   baseUrl: string
@@ -40,14 +43,20 @@ export interface ReaderServices {
 export function defaultReaderServices(): ReaderServices {
   return {
     baseUrl: import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787',
-    openStore: async () => new IdbOutboxStore('swums-reader'),
+    openStore: async () => {
+      const { IdbOutboxStore } = await import('./outbox-db')
+      return new IdbOutboxStore('swums-reader')
+    },
     indexedDbAvailable,
     fetch: globalThis.fetch.bind(globalThis),
     persist: () => requestPersistentStorage(),
     now: () => new Date(),
     randomUUID: () => crypto.randomUUID(),
     geolocation: typeof navigator === 'undefined' ? null : navigator.geolocation,
-    compress: compressPhoto,
+    compress: async (file) => {
+      const { compressPhoto } = await import('./compress')
+      return compressPhoto(file)
+    },
     online: () => (typeof navigator === 'undefined' ? true : navigator.onLine),
   }
 }
@@ -156,6 +165,7 @@ export function ReaderLayout({ services = defaultReaderServices() }: { services?
     setSyncError(false)
     try {
       const store = await openStore()
+      const { syncOutbox } = await readerSync()
       const report = await syncOutbox(store, fetchTransport(current.fetch), current.baseUrl)
       if (report.sessionExpired) setSession('expired')
       else if (report.synced === 0 && report.rejected === 0 && report.conflict === 0 && report.remaining > 0) setSyncError(true)
@@ -191,6 +201,7 @@ export function ReaderLayout({ services = defaultReaderServices() }: { services?
         let nextSession: 'ok' | 'expired' = 'ok'
         if (current.online()) {
           const transport = fetchTransport(current.fetch)
+          const { fetchReaderJson, toStoredRoute } = await readerSync()
           const me = await fetchReaderJson(transport, `${current.baseUrl}/read/api/me`)
           if (me.kind === 'session') nextSession = 'expired'
           else if (me.kind === 'ok') {
@@ -245,6 +256,7 @@ export function ReaderLayout({ services = defaultReaderServices() }: { services?
       setSyncError(true)
       return
     }
+    const { fetchReaderJson, toStoredRoute } = await readerSync()
     const response = await fetchReaderJson(fetchTransport(current.fetch), `${current.baseUrl}/read/api/route`)
     if (response.kind === 'session') {
       setSession('expired')
@@ -369,7 +381,15 @@ export function ReaderLayout({ services = defaultReaderServices() }: { services?
               connection={connection}
               onSyncNow={() => void syncNow()}
             />
-            <Outlet />
+            <Suspense
+              fallback={
+                <div className="p-4">
+                  <LoadingState label={text('loadingRoute')} />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
             {toast ? (
               <div className="fixed right-4 bottom-4 left-4 z-10 mx-auto max-w-sm">
                 <Toast onDismiss={() => setToast(null)}>{toast}</Toast>
