@@ -31,6 +31,7 @@ import {
 import { authHookImplementations } from './modules/auth'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
 import {
+  dispatchScheduledReminders,
   dlrImplementations,
   enqueueSmsOutbox,
   handleDeliveryReportRequest,
@@ -259,6 +260,16 @@ async function runScheduledJobs(env: Env): Promise<void> {
       const sweep = await runReceiptSweeper(sql, { clock, queue: env.SMS_OUTBOX })
       console.info(JSON.stringify({ event: 'receipt_sweeper.completed', ...sweep }))
     }
+
+    // B2.07: REMINDER_12 / REMINDER_15 on the 12th and 15th Africa/Nairobi (no-op other days).
+    if (env.SMS_OUTBOX) {
+      const reminders = await dispatchScheduledReminders(sql, {
+        clock,
+        queue: env.SMS_OUTBOX,
+        paybill: env.DARAJA_SHORTCODE ?? null,
+      })
+      console.info(JSON.stringify({ event: 'reminders.completed', ...reminders }))
+    }
   } finally {
     await client.end().catch(() => undefined)
   }
@@ -370,7 +381,8 @@ export default {
   },
   /**
    * Scheduled jobs (by cron expression):
-   * - `* * * * *` — B1.16 STK Query + B2.02 receipt sweeper (INV-15)
+   * - `* * * * *` — B1.16 STK Query + B2.02 receipt sweeper (INV-15) +
+   *   B2.07 REMINDER_12 / REMINDER_15 (no-op except 12th & 15th EAT)
    * - `0 6 * * *` — B2.10 daily ops (INV-04 cleanup, INV-21 ledger check,
    *   29th reader-sync, §12 helpers) + B2.06 DRAFT billing run
    */

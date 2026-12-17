@@ -85,7 +85,8 @@ queue = "sms-outbox-local-dlq"
 max_batch_size = 10
 max_retries = 100
 
-# B1.16 STK Query + B2.02 receipt sweeper (every minute; sweeper filters by age).
+# B1.16 STK Query + B2.02 receipt sweeper + B2.07 reminders (every minute;
+# jobs filter by AsOfClock / Africa/Nairobi day — reminders only on the 12th & 15th).
 # B2.10 daily mid-morning EAT (06:00 UTC = 09:00 Africa/Nairobi): ledger check,
 # 29th reader-sync, dead-letter cleanup, §12 helpers, B2.06 DRAFT billing run.
 [triggers]
