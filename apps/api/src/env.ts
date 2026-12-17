@@ -72,6 +72,8 @@ export interface Env {
   /** Optional sender / shortcode; omit to use the AT default sender. */
   AT_SENDER?: string
   AT_BASE_URL?: string
+  /** Unguessable path token for POST /cb/dlr/{token}. Worker secret (B2.03 / INV-14). */
+  AT_DLR_CALLBACK_TOKEN?: string
   /** Test-only as-of override (refused in production by createClock + check:clock). */
   ALLOW_AS_OF_CLOCK?: string
   AS_OF?: string

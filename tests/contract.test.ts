@@ -19,6 +19,7 @@ import {
   serverOnlyRoutes,
 } from '@swums/api-contract'
 import { authHookImplementations } from '../apps/api/src/modules/auth'
+import { dlrImplementations } from '../apps/api/src/modules/notifications'
 import { callbackImplementations } from '../apps/api/src/modules/payments'
 import { adminCorrectionImplementations } from '../apps/api/src/routes/admin-corrections'
 import { adminNotificationImplementations } from '../apps/api/src/routes/admin-notifications'
@@ -35,6 +36,7 @@ import { describe, expect, it } from 'vitest'
 const landedImplementations = [
   ...meImplementations,
   ...callbackImplementations,
+  ...dlrImplementations,
   ...deadLetterImplementations,
   ...adminPaymentImplementations,
   ...adminCorrectionImplementations,
@@ -113,6 +115,7 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('importReadings')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('listNotifications')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('createManualNotices')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('deliveryReport')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('sendSmsHook')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('beforeUserCreatedHook')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('customAccessTokenHook')
@@ -165,7 +168,6 @@ describe('501 stubs for unimplemented routes', () => {
         "POST /admin/invoices/{id}/no-late-fee (B2.09)",
         "POST /admin/late-fee-job/run (B2.09)",
         "POST /admin/tariffs/{id}/publish (B3.03)",
-        "POST /cb/dlr/{token} (B2.03)",
         "POST /portal/link (B3.01)",
         "PUT /admin/billing-settings (B3.03)",
       ]

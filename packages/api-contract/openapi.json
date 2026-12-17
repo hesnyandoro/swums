@@ -4366,6 +4366,9 @@
                 "type": "number"
               }
             ]
+          },
+          "cost": {
+            "type": "string"
           }
         },
         "required": [
@@ -14233,7 +14236,7 @@
     "/cb/dlr/{token}": {
       "post": {
         "operationId": "deliveryReport",
-        "summary": "Africa's Talking delivery report. The HTTP handler itself stamps delivered_at on first Success; never a queue consumer (INV-14).",
+        "summary": "Africa's Talking delivery report. The HTTP handler itself stamps delivered_at on first Success; never a queue consumer (INV-14). Production AT posts form-urlencoded; JSON is accepted in tests.",
         "tags": [
           "callbacks"
         ],
@@ -14263,7 +14266,8 @@
                 "phoneNumber": "+254700000001",
                 "networkCode": "63902",
                 "failureReason": "",
-                "retryCount": "0"
+                "retryCount": "0",
+                "cost": "KES 0.8000"
               },
               "schema": {
                 "$ref": "#/components/schemas/DeliveryReportBody"
@@ -14273,7 +14277,7 @@
         },
         "responses": {
           "200": {
-            "description": "Report stored.",
+            "description": "Report stored, or unknown provider_message_id acknowledged idempotently (so AT does not retry forever).",
             "content": {
               "application/json": {
                 "example": {
@@ -14296,8 +14300,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED: bad path token.",
+          "400": {
+            "description": "VALIDATION_FAILED: missing or invalid delivery-report body.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14306,8 +14310,8 @@
               }
             }
           },
-          "404": {
-            "description": "NOT_FOUND: unknown provider_message_id.",
+          "401": {
+            "description": "UNAUTHENTICATED: bad path token.",
             "content": {
               "application/json": {
                 "schema": {

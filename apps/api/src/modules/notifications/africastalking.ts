@@ -77,9 +77,12 @@ export function isPermanentAtStatusCode(statusCode: number): boolean {
   return statusCode === 401 || statusCode === 402 || statusCode === 403 || statusCode === 404 || statusCode === 409
 }
 
-/** Success codes documented by Africa's Talking (Processed / Sent). */
+/**
+ * Success / accepted send codes (Processed / Sent / Queued).
+ * Spec §12 treats 100, 101 and 102 as non-alertable; anything else alerts.
+ */
 export function isSuccessAtStatusCode(statusCode: number): boolean {
-  return statusCode === 100 || statusCode === 101
+  return statusCode === 100 || statusCode === 101 || statusCode === 102
 }
 
 /**
