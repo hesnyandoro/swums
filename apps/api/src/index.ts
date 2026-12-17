@@ -18,6 +18,7 @@ import {
 import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
 import { createClock } from './clock'
+import { ensureDraftBillingRunForClosingPeriod } from './modules/billing'
 import {
   callbackImplementations,
   createDarajaStkClient,
@@ -41,6 +42,7 @@ import {
   runReceiptSweeper,
   type SmsOutboxMessage,
 } from './modules/notifications'
+import { adminBillingRunImplementations } from './routes/admin-billing-runs'
 import { adminCorrectionImplementations } from './routes/admin-corrections'
 import { adminNotificationImplementations } from './routes/admin-notifications'
 import { adminPaymentImplementations } from './routes/admin-payments'
@@ -56,6 +58,7 @@ export {
   deadLetterImplementations,
   adminPaymentImplementations,
   adminCorrectionImplementations,
+  adminBillingRunImplementations,
   adminNotificationImplementations,
   adminStatementImplementations,
   readingsImplementations,
@@ -163,6 +166,48 @@ export function createApp(options: CreateAppOptions = {}) {
         await next()
       }),
     )
+    // B2.06: billing run create/calculate/post vs approve (distinct permissions).
+    app.use('/admin/billing-runs/*/approve', requirePermission('billing:approve'))
+    app.use(
+      '/admin/billing-runs',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        if (c.req.path.endsWith('/approve')) {
+          await next()
+          return
+        }
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, 'billing:run')) {
+          return new Response(
+            JSON.stringify({
+              error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' },
+            }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
+    app.use(
+      '/admin/billing-runs/*',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        if (c.req.path.endsWith('/approve')) {
+          await next()
+          return
+        }
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, 'billing:run')) {
+          return new Response(
+            JSON.stringify({
+              error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' },
+            }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
+    app.use('/admin/invoices', requirePermission('billing:run'))
+    app.use('/admin/invoices/*', requirePermission('billing:run'))
     app.use('/read/api/*', staffAuth)
     app.use('/read/api/*', requirePermission('reader:sync'))
     app.use('/portal/*', portalAuth)
@@ -177,6 +222,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...deadLetterImplementations,
       ...adminPaymentImplementations,
       ...adminCorrectionImplementations,
+      ...adminBillingRunImplementations,
       ...adminNotificationImplementations,
       ...adminStatementImplementations,
       ...stkPushImplementations,
@@ -213,6 +259,37 @@ async function runScheduledJobs(env: Env): Promise<void> {
       const sweep = await runReceiptSweeper(sql, { clock, queue: env.SMS_OUTBOX })
       console.info(JSON.stringify({ event: 'receipt_sweeper.completed', ...sweep }))
     }
+  } finally {
+    await client.end().catch(() => undefined)
+  }
+}
+
+/** B2.06: on the 1st, ensure a DRAFT run for the closing period. Never posts or sends bills. */
+async function runScheduledBillingDraft(env: Env): Promise<void> {
+  const clock = createClock({
+    ENVIRONMENT: env.ENVIRONMENT,
+    ALLOW_AS_OF_CLOCK: env.ALLOW_AS_OF_CLOCK ?? (env.AS_OF_CLOCK_ENABLED === 'true' ? 'true' : undefined),
+    AS_OF: env.AS_OF,
+  })
+  const connectionString = env.HYPERDRIVE?.connectionString
+  if (!connectionString) {
+    console.error(JSON.stringify({ event: 'billing_run.cron.skipped', reason: 'no_hyperdrive' }))
+    return
+  }
+  const client = await connectAppRw(connectionString)
+  try {
+    const result = await ensureDraftBillingRunForClosingPeriod(asSqlClient(client), {
+      todayNairobi: clock.todayNairobi(),
+    })
+    console.info(
+      JSON.stringify({
+        event: 'billing_run.cron',
+        created: result.created,
+        reason: result.created ? undefined : result.reason,
+        runId: result.run?.id ?? null,
+        billingPeriod: result.run?.billing_period ?? null,
+      }),
+    )
   } finally {
     await client.end().catch(() => undefined)
   }
@@ -267,8 +344,14 @@ export default {
       message.retry({ delaySeconds: 60 })
     }
   },
-  /** B1.16 STK Query + B2.02 receipt sweeper. */
+  /**
+   * Scheduled jobs:
+   * - B1.16: STK Query + EXPIRED sweep
+   * - B2.02: receipt sweeper (INV-15)
+   * - B2.06: 1st-of-month DRAFT billing run (idempotent; never posts or sends)
+   */
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
     await runScheduledJobs(env)
+    await runScheduledBillingDraft(env)
   },
 } satisfies ExportedHandler<Env>
