@@ -16,6 +16,7 @@ describe('invariant traceability', () => {
     expect(catalog.get('INV-03')?.status).toBe('implemented')
     expect(catalog.get('INV-05')?.status).toBe('implemented')
     expect(catalog.get('INV-06')?.status).toBe('implemented')
+    expect(catalog.get('INV-07')?.status).toBe('implemented')
     expect(catalog.get('INV-09')?.status).toBe('implemented')
     expect(catalog.get('INV-10')?.status).toBe('implemented')
     expect(catalog.get('INV-16')?.status).toBe('implemented')
@@ -48,6 +49,7 @@ describe('invariant traceability', () => {
         { path: 'tests/schema-b.test.ts', text: 'INV-05 append-only INV-06 blocked types' },
         { path: 'tests/billing-tariff.test.ts', text: 'INV-09 golden water-charge table' },
         { path: 'tests/billing-catchup.test.ts', text: 'INV-10 golden catch-up cases' },
+        { path: 'tests/ledger-allocation.test.ts', text: 'INV-07 allocation FIFO' },
         { path: 'tests/auth-iat.test.ts', text: 'INV-16 pure iat check' },
         { path: 'tests/auth-principal.test.ts', text: 'INV-17 principals never cross' },
         { path: 'tests/extra.test.ts', text: `it('${unknown}', () => {})` },

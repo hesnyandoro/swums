@@ -12,6 +12,8 @@ Traceability catalog for the consolidated build plan, Section 6. CI checks that 
 
 `INV-05` and `INV-06` are implemented by B1.08 in `db/migrations/` (Schema B) and tagged in `tests/schema-b.test.ts`: `app_rw` has INSERT/SELECT only on ledger, allocations and payment corrections; append-only triggers block UPDATE/DELETE; posted invoices and lines are immutable by trigger; `InvoiceLine.amount_kes` is `NUMERIC(14,3)` so §11 water/rounding lines store exactly; ADJUSTMENT, DEPOSIT_OFFSET and REFUND ledger inserts fail; deposit stays 0.
 
+`INV-07` is implemented by B1.11 in `apps/api/src/modules/ledger/` and tagged in `tests/ledger-allocation.test.ts`: append-only ledger posts with exact NUMERIC(14,2) arithmetic; balance is always `SUM(ledger)`; allocation is oldest-first (opening balance / invoice / debit note, then late fees) with account-row locking; no unallocated credit while a debit remains unpaid; overpayment credit carries forward and auto-allocates to a later invoice; concurrent and idempotent posts do not double-allocate. Payment moves that lock two accounts in id order remain B1.17.
+
 `INV-16` is implemented for the pure `iat` check by B1.10 in `apps/api/src/auth/iat-check.ts` and tagged in `tests/auth-iat.test.ts` (and the portal middleware path in `tests/auth-principal.test.ts`): reject only when `iat < floor(epoch_seconds(linked_at)) − 2`. The end-to-end unlink/relink database test and `signOut({scope:'others'})` order remain B3.01 / F3.4.
 
 `INV-17` is implemented by B1.10 in `apps/api/src/auth/middleware.ts` and `ownership.ts`, tagged in `tests/auth-principal.test.ts`: staff routes accept only the Access token, `/portal/*` accepts only the Supabase token, and object-level ownership returns 404/403 for another customer's resource.
@@ -26,7 +28,7 @@ Every other invariant is pending its owning item.
 | INV-04 | pending | B1.14 | Dead-letter handled state lives in R2 under dead-letter-handled/. The object is never rewritten. Cleanup removes only handled objects after about 12 months. |
 | INV-05 | implemented | B1.08 | Append-only ledger, allocations, and posted invoices. app_rw has INSERT and SELECT only on the protected tables. |
 | INV-06 | implemented | B1.08 | ADJUSTMENT, DEPOSIT_OFFSET, and REFUND are rejected at launch. No deposit. |
-| INV-07 | pending | B1.11 | Allocation is oldest first, invoices then late fees, with the available-credit formula, locking accounts in id order. |
+| INV-07 | implemented | B1.11 | Allocation is oldest first, invoices then late fees, with the available-credit formula, locking accounts in id order. |
 | INV-08 | pending | B1.17 | A waiver reverses allocations, posts the credit note, sets WAIVED, and re-runs allocation in one transaction. A second waiver is rejected. |
 | INV-09 | implemented | B1.06 | Money is NUMERIC, never a float. The invoice total rounds half-up to whole shillings, with a ROUNDING line. |
 | INV-10 | implemented | B1.07 | Catch-up billing: one invoice, one WATER line per 25th-to-25th slice, remainder on the last slice. |
