@@ -10,7 +10,7 @@ import {
 } from './decimal'
 import { parseTariff, waterChargeFor, type SlabCharge, type TariffInput } from './tariff'
 
-/** A 25th-to-25th reading month (or a short first/last slice). Dates are resolved by B1.07. */
+/** A 25th-to-25th reading month (or a short first/last slice). Dates are resolved in catchup.ts. */
 export type WaterSliceInput = {
   days: number
   label?: string

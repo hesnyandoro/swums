@@ -14,6 +14,7 @@ describe('invariant traceability', () => {
     const catalog = parseCatalog(catalogText)
     expect(catalog.get('INV-03')?.status).toBe('implemented')
     expect(catalog.get('INV-09')?.status).toBe('implemented')
+    expect(catalog.get('INV-10')?.status).toBe('implemented')
     expect(catalog.get('INV-01')?.status).toBe('pending')
     expect(() => assertInvariantTraceability(catalog, collectTaggedFiles(process.cwd()))).not.toThrow()
   })
@@ -39,6 +40,7 @@ describe('invariant traceability', () => {
       assertInvariantTraceability(catalog, [
         { path: 'tests/queue-policy.test.ts', text: 'INV-03 queue config guard' },
         { path: 'tests/billing-tariff.test.ts', text: 'INV-09 golden water-charge table' },
+        { path: 'tests/billing-catchup.test.ts', text: 'INV-10 golden catch-up cases' },
         { path: 'tests/extra.test.ts', text: `it('${unknown}', () => {})` },
       ]),
     ).toThrow(/missing from tests\/invariants.md/)
