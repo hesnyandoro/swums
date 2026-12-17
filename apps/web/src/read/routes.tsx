@@ -1,8 +1,9 @@
-import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
-import { LoadingState } from '../ui/states'
-import { ReaderLayout, useReader, type ReaderServices } from './reader-context'
+import { useI18n } from '../i18n'
+import type { ReaderServices } from './reader-context'
 
+const ReaderLayout = lazy(() => import('./reader-context').then((module) => ({ default: module.ReaderLayout })))
 const RouteHome = lazy(() => import('./screens').then((module) => ({ default: module.RouteHome })))
 const CapturePage = lazy(() => import('./screens').then((module) => ({ default: module.CapturePage })))
 const ExceptionPage = lazy(() => import('./screens').then((module) => ({ default: module.ExceptionPage })))
@@ -11,17 +12,17 @@ const ReadingPage = lazy(() => import('./screens').then((module) => ({ default: 
 const EditPage = lazy(() => import('./screens').then((module) => ({ default: module.EditPage })))
 const EndOfDayPage = lazy(() => import('./screens').then((module) => ({ default: module.EndOfDayPage })))
 
-function ReaderScreen({ screen: Screen }: { screen: LazyExoticComponent<ComponentType> }) {
-  const reader = useReader()
+function Shell({ children }: { children: ReactNode }) {
+  const { locale } = useI18n()
   return (
     <Suspense
       fallback={
-        <div className="p-4">
-          <LoadingState label={reader.text('loadingRoute')} />
-        </div>
+        <p className="sr-only" role="status">
+          {locale === 'sw-KE' ? 'Inapakia' : 'Loading'}
+        </p>
       }
     >
-      <Screen />
+      {children}
     </Suspense>
   )
 }
@@ -30,15 +31,19 @@ export function createReadRoutes(services?: ReaderServices): RouteObject[] {
   return [
     {
       path: '/',
-      element: <ReaderLayout services={services} />,
+      element: (
+        <Shell>
+          <ReaderLayout services={services} />
+        </Shell>
+      ),
       children: [
-        { index: true, element: <ReaderScreen screen={RouteHome} /> },
-        { path: 'stop/:meterId', element: <ReaderScreen screen={CapturePage} /> },
-        { path: 'stop/:meterId/exception', element: <ReaderScreen screen={ExceptionPage} /> },
-        { path: 'outbox', element: <ReaderScreen screen={OutboxPage} /> },
-        { path: 'reading/:clientReadingId', element: <ReaderScreen screen={ReadingPage} /> },
-        { path: 'reading/:clientReadingId/edit', element: <ReaderScreen screen={EditPage} /> },
-        { path: 'end', element: <ReaderScreen screen={EndOfDayPage} /> },
+        { index: true, element: <RouteHome /> },
+        { path: 'stop/:meterId', element: <CapturePage /> },
+        { path: 'stop/:meterId/exception', element: <ExceptionPage /> },
+        { path: 'outbox', element: <OutboxPage /> },
+        { path: 'reading/:clientReadingId', element: <ReadingPage /> },
+        { path: 'reading/:clientReadingId/edit', element: <EditPage /> },
+        { path: 'end', element: <EndOfDayPage /> },
       ],
     },
   ]
