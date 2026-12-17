@@ -1,5 +1,5 @@
 /**
- * Minimal SMS templates for B2.02 outbox dispatch.
+ * Minimal SMS templates for B2.02 outbox dispatch + B2.07 reminders + B2.08 bill link.
  * Full catalog copy lands with the 23 Dec SMS content spec; bodies stay English-only
  * placeholders so CI never embeds real resident data.
  */
@@ -10,6 +10,8 @@ export type TemplateContext = {
   accountNumber?: string | null
   period?: string | null
   amountKes?: string | null
+  dueDate?: string | null
+  paybillHint?: string | null
   /** Absolute signed bill URL (B2.08). Prefer renderBillReadySms when set. */
   signedLinkUrl?: string | null
 }
@@ -31,6 +33,10 @@ export function renderBillReadySms(ctx: {
 export function renderSmsBody(kind: NotificationKind | string, ctx: TemplateContext = {}): string {
   const account = ctx.accountNumber?.trim() || 'your account'
   const period = ctx.period?.trim() || ''
+  const amount = ctx.amountKes?.trim() || ''
+  const due = ctx.dueDate?.trim() || 'the due date'
+  const payHint = ctx.paybillHint?.trim() || `Paybill A/c ${account}`
+
   switch (kind) {
     case 'BILL':
       if (ctx.signedLinkUrl?.trim()) {
@@ -44,8 +50,14 @@ export function renderSmsBody(kind: NotificationKind | string, ctx: TemplateCont
         ? `SWUMS: Bill for ${account} (${period}) is ready. Pay via Paybill or open your portal link.`
         : `SWUMS: Bill for ${account} is ready. Pay via Paybill or open your portal link.`
     case 'REMINDER_12':
+      if (amount && period) {
+        return `SWUMS: Reminder — ${account} owes KSh ${amount} for ${period}, due ${due}. ${payHint}.`
+      }
       return `SWUMS: Reminder — bill for ${account} is due soon. Pay to avoid a late fee.`
     case 'REMINDER_15':
+      if (amount && period) {
+        return `SWUMS: Reminder — ${account} owes KSh ${amount} for ${period}, due today. ${payHint}.`
+      }
       return `SWUMS: Reminder — bill for ${account} is due today. Pay to avoid a late fee.`
     case 'RECEIPT':
       return ctx.amountKes
