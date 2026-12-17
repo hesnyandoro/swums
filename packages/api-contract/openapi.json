@@ -10201,6 +10201,7 @@
     "/admin/accounts/{accountId}/credit-notes": {
       "post": {
         "operationId": "createCreditNote",
+        "summary": "Append-only CREDIT_NOTE; FIFO allocates preferring original_invoice_id (INV-07).",
         "tags": [
           "admin"
         ],
@@ -10299,6 +10300,16 @@
               }
             }
           },
+          "409": {
+            "description": "Allocation invariant failed, or invoice does not belong to the account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "501": {
             "description": "NOT_IMPLEMENTED: the contract route exists but its work item has not landed.",
             "content": {
@@ -10325,6 +10336,7 @@
     "/admin/accounts/{accountId}/debit-notes": {
       "post": {
         "operationId": "createDebitNote",
+        "summary": "Append-only DEBIT_NOTE; FIFO allocates oldest first (INV-07).",
         "tags": [
           "admin"
         ],
@@ -10414,6 +10426,16 @@
           },
           "404": {
             "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Allocation invariant failed, or invoice does not belong to the account.",
             "content": {
               "application/json": {
                 "schema": {

@@ -45,6 +45,10 @@ export async function invoicePaymentStatus(
 /**
  * True when the account has available (unallocated) credit while any primary
  * debit remains unpaid — the nightly check / INV-07 invariant.
+ *
+ * Available credit matches allocate.ts / spec §4: a PAYMENT credit is forced to
+ * 0 when a PaymentCorrection for the same payment, with from_account_id equal
+ * to this account, was created on or after the entry's posted_at (INV-21).
  */
 export async function hasUnallocatedCreditWhileUnpaid(
   client: SqlClient,
@@ -52,7 +56,7 @@ export async function hasUnallocatedCreditWhileUnpaid(
 ): Promise<boolean> {
   const result = await client.query<{ bad: boolean }>(
     `WITH entry_net AS (
-       SELECT e.id, e.entry_type, e.amount_kes,
+       SELECT e.id, e.entry_type, e.amount_kes, e.reference_type, e.reference_id, e.posted_at,
               coalesce((
                 SELECT sum(a.amount_kes) FROM allocations a WHERE a.credit_entry_id = e.id
               ), 0) AS credit_net,
@@ -62,9 +66,29 @@ export async function hasUnallocatedCreditWhileUnpaid(
          FROM ledger_entries e
         WHERE e.account_id = $1
      ),
+     zeroed_payment AS (
+       -- PAYMENT / PAYMENT_CORRECTION credits whose available credit is forced to 0.
+       SELECT e.id
+         FROM entry_net e
+         JOIN payment_corrections pc
+           ON pc.from_account_id = $1
+          AND pc.created_at >= e.posted_at
+          AND (
+            (e.reference_type = 'PAYMENT' AND pc.payment_id = e.reference_id)
+            OR (
+              e.reference_type = 'PAYMENT_CORRECTION'
+              AND pc.payment_id = (
+                SELECT pc2.payment_id FROM payment_corrections pc2 WHERE pc2.id = e.reference_id
+              )
+            )
+          )
+        WHERE e.entry_type = 'PAYMENT'
+     ),
      available AS (
        SELECT sum(CASE
-         WHEN amount_kes < 0 AND entry_type IN ('PAYMENT', 'CREDIT_NOTE', 'OPENING_BALANCE')
+         WHEN amount_kes < 0
+          AND entry_type IN ('PAYMENT', 'CREDIT_NOTE', 'OPENING_BALANCE')
+          AND id NOT IN (SELECT id FROM zeroed_payment)
            THEN greatest((-amount_kes) - credit_net, 0)
          ELSE 0
        END) AS credit_left
