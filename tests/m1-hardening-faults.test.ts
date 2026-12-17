@@ -121,6 +121,7 @@ function testEnv(overrides: Partial<Env> & Pick<Env, 'OBJECTS' | 'MPESA_INBOX'>)
     HYPERDRIVE: throwingHyperdrive(),
     HYPERDRIVE_CACHED: throwingHyperdrive(),
     ASSETS: { fetch: async () => new Response(null, { status: 404 }) } as unknown as Env['ASSETS'],
+    SMS_OUTBOX: { send: async () => undefined } as unknown as Env['SMS_OUTBOX'],
     ENVIRONMENT: 'test',
     RESIDENT_SIGNIN_ENABLED: 'false',
     AS_OF_CLOCK_ENABLED: 'true',

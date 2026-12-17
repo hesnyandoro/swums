@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import type { MpesaInboxMessage } from './modules/payments/inbox'
+import type { SmsOutboxMessage } from './modules/notifications/queue'
 
 /**
  * Bindings and non-secret vars. The names are the same in every environment.
@@ -20,6 +21,8 @@ export interface Env {
   /** Static site built from apps/web. API paths that are not files fall through. */
   ASSETS: Fetcher
   MPESA_INBOX: Queue<MpesaInboxMessage>
+  /** B2.02 SMS send consumer wake-ups (Notification row is the source of truth). */
+  SMS_OUTBOX: Queue<SmsOutboxMessage>
   /** "local", "test", or "production". */
   ENVIRONMENT: string
   /** "true" or "false". Phase 1 keeps this "false" in every environment. */
@@ -60,6 +63,15 @@ export interface Env {
   DARAJA_BASE_URL?: string
   /** Absolute STK callback URL registered with Daraja (includes path token). */
   DARAJA_STK_CALLBACK_URL?: string
+  /**
+   * Africa's Talking secrets (B2.02). Required only when SMS_MODE=africastalking.
+   * Set via `wrangler secret put` — never commit real values.
+   */
+  AT_API_KEY?: string
+  AT_USERNAME?: string
+  /** Optional sender / shortcode; omit to use the AT default sender. */
+  AT_SENDER?: string
+  AT_BASE_URL?: string
   /** Test-only as-of override (refused in production by createClock + check:clock). */
   ALLOW_AS_OF_CLOCK?: string
   AS_OF?: string
