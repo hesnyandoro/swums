@@ -44,8 +44,8 @@ describe('route shells', () => {
 
     cleanup()
     renderEntry(readRoutes, '/read', '/read')
-    expect(screen.getByRole('heading', { name: 'SWUMS reader' })).toBeInTheDocument()
-    expect(screen.getByText(/service worker is registered only on this entry/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'SWUMS reader' })).toBeInTheDocument()
+    expect(await screen.findByText(/Chrome on Android/)).toBeInTheDocument()
   })
 
   it('switches the portal shell between en-KE and sw-KE', async () => {
