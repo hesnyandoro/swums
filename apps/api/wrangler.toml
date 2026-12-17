@@ -1,45 +1,98 @@
-# SWUMS API skeleton (B1.01). Placeholders only.
-# No account_id, no secrets, no real Hyperdrive IDs, no real bucket names.
-# Bindings are not inherited by named environments, so test and production
-# repeat them. Queue retention is not a consumer key; see queue-policy.json.
+# SWUMS Worker (B1.04). Placeholders only.
+# No account_id, no secrets, no real Hyperdrive IDs, no real bucket names,
+# no real Access team, and no resident data.
+# Bindings are not inherited, so test and production repeat them.
+# The top-level Worker is for `wrangler dev` only. Deploy with
+# `--env test` or `--env production`. Never deploy the top level.
+# Queue retention is not a consumer key. See queue-policy.json.
 "$schema" = "./node_modules/wrangler/config-schema.json"
 name = "swums-api"
 main = "src/index.ts"
 compatibility_date = "2026-12-17"
 compatibility_flags = ["nodejs_compat"]
 
+# Inherited. Logs must still omit request bodies and full phone numbers (spec §9.3).
+[observability]
+enabled = true
+
+# Run near the database. Production is Frankfurt (spec §5.4).
+[placement]
+mode = "smart"
+
+# Vite build. The deploy workflow builds apps/web before wrangler deploy.
+[assets]
+directory = "../web/dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"
+
+# HYPERDRIVE: caching disabled (balances, payments, invoices, reads after writes).
+# HYPERDRIVE_CACHED: dashboards and reports only. Caching is set on the
+# Hyperdrive configuration, not in this file. localConnectionString is Docker
+# Postgres from compose.yaml. Test and production must not set one.
 [[hyperdrive]]
 binding = "HYPERDRIVE"
 id = "00000000000000000000000000000001"
+localConnectionString = "postgresql://swums@127.0.0.1:5432/swums"
+
+[[hyperdrive]]
+binding = "HYPERDRIVE_CACHED"
+id = "00000000000000000000000000000002"
 localConnectionString = "postgresql://swums@127.0.0.1:5432/swums"
 
 [[r2_buckets]]
 binding = "OBJECTS"
 bucket_name = "swums-objects-local-placeholder"
 
+# Local names are not created in Cloudflare. wrangler dev simulates them.
 [[queues.producers]]
 binding = "MPESA_INBOX"
-queue = "mpesa-inbox"
+queue = "mpesa-inbox-local"
 
 [[queues.consumers]]
-queue = "mpesa-inbox"
+queue = "mpesa-inbox-local"
 max_batch_size = 10
+max_concurrency = 2
 max_retries = 100
-dead_letter_queue = "mpesa-inbox-dlq"
+dead_letter_queue = "mpesa-inbox-local-dlq"
 
 # B1.14: DLQ consumer writes dead-letter objects to R2 and acks (INV-03).
 # No nested dead_letter_queue — failed R2 writes retry on this queue.
 [[queues.consumers]]
-queue = "mpesa-inbox-dlq"
+queue = "mpesa-inbox-local-dlq"
 max_batch_size = 10
 max_retries = 100
 
+[vars]
+ENVIRONMENT = "local"
+RESIDENT_SIGNIN_ENABLED = "false"
+AS_OF_CLOCK_ENABLED = "true"
+CUSTOMER_AUTH_ADAPTER = "fake"
+PAYMENTS_MODE = "mock"
+SMS_MODE = "mock"
+CF_ACCESS_TEAM_DOMAIN = "placeholder.cloudflareaccess.com"
+CF_ACCESS_AUD = "0000000000000000000000000000000a"
+REAL_RESIDENT_DATA = "false"
+
+# Deployed test. Neon, Daraja sandbox, fake CustomerAuth. No Supabase Auth.
 [env.test]
 name = "swums-api-test"
+workers_dev = true
+preview_urls = false
+
+[env.test.assets]
+directory = "../web/dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"
 
 [[env.test.hyperdrive]]
 binding = "HYPERDRIVE"
-id = "00000000000000000000000000000002"
+id = "00000000000000000000000000000003"
+
+[[env.test.hyperdrive]]
+binding = "HYPERDRIVE_CACHED"
+id = "00000000000000000000000000000004"
 
 [[env.test.r2_buckets]]
 binding = "OBJECTS"
@@ -47,27 +100,52 @@ bucket_name = "swums-objects-test-placeholder"
 
 [[env.test.queues.producers]]
 binding = "MPESA_INBOX"
-queue = "mpesa-inbox"
+queue = "mpesa-inbox-test"
 
 [[env.test.queues.consumers]]
-queue = "mpesa-inbox"
+queue = "mpesa-inbox-test"
 max_batch_size = 10
+max_concurrency = 2
 max_retries = 100
-dead_letter_queue = "mpesa-inbox-dlq"
+dead_letter_queue = "mpesa-inbox-test-dlq"
 
 [[env.test.queues.consumers]]
-queue = "mpesa-inbox-dlq"
+queue = "mpesa-inbox-test-dlq"
 max_batch_size = 10
 max_retries = 100
 
+[env.test.vars]
+ENVIRONMENT = "test"
+RESIDENT_SIGNIN_ENABLED = "false"
+AS_OF_CLOCK_ENABLED = "true"
+CUSTOMER_AUTH_ADAPTER = "fake"
+PAYMENTS_MODE = "daraja-sandbox"
+SMS_MODE = "mock"
+CF_ACCESS_TEAM_DOMAIN = "placeholder.cloudflareaccess.com"
+CF_ACCESS_AUD = "0000000000000000000000000000000b"
+REAL_RESIDENT_DATA = "false"
+
+# Production script swums-prod. workers.dev and preview URLs stay off (spec §9.1).
+# Database is Supabase swums-prod in Frankfurt, through Hyperdrive, Data API off.
+# Phase 1: stub payments, resident sign-in off, as-of clock unreachable.
 [env.production]
-name = "swums-api"
+name = "swums-prod"
 workers_dev = false
 preview_urls = false
 
+[env.production.assets]
+directory = "../web/dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"
+
 [[env.production.hyperdrive]]
 binding = "HYPERDRIVE"
-id = "00000000000000000000000000000003"
+id = "00000000000000000000000000000005"
+
+[[env.production.hyperdrive]]
+binding = "HYPERDRIVE_CACHED"
+id = "00000000000000000000000000000006"
 
 [[env.production.r2_buckets]]
 binding = "OBJECTS"
@@ -80,6 +158,7 @@ queue = "mpesa-inbox"
 [[env.production.queues.consumers]]
 queue = "mpesa-inbox"
 max_batch_size = 10
+max_concurrency = 2
 max_retries = 100
 dead_letter_queue = "mpesa-inbox-dlq"
 
@@ -87,3 +166,14 @@ dead_letter_queue = "mpesa-inbox-dlq"
 queue = "mpesa-inbox-dlq"
 max_batch_size = 10
 max_retries = 100
+
+[env.production.vars]
+ENVIRONMENT = "production"
+RESIDENT_SIGNIN_ENABLED = "false"
+AS_OF_CLOCK_ENABLED = "false"
+CUSTOMER_AUTH_ADAPTER = "supabase"
+PAYMENTS_MODE = "phase1-stub"
+SMS_MODE = "mock"
+CF_ACCESS_TEAM_DOMAIN = "placeholder.cloudflareaccess.com"
+CF_ACCESS_AUD = "0000000000000000000000000000000c"
+REAL_RESIDENT_DATA = "false"

@@ -102,6 +102,26 @@ function createQueueRecorder() {
   return { queue: { send } as unknown as Queue<MpesaInboxMessage>, sends, send }
 }
 
+function testEnv(overrides: Partial<Env> & Pick<Env, 'OBJECTS' | 'MPESA_INBOX'>): Env {
+  return {
+    HYPERDRIVE: throwingHyperdrive(),
+    HYPERDRIVE_CACHED: throwingHyperdrive(),
+    ASSETS: { fetch: async () => new Response(null, { status: 404 }) } as unknown as Env['ASSETS'],
+    ENVIRONMENT: 'test',
+    RESIDENT_SIGNIN_ENABLED: 'false',
+    AS_OF_CLOCK_ENABLED: 'true',
+    CUSTOMER_AUTH_ADAPTER: 'fake',
+    PAYMENTS_MODE: 'mock',
+    SMS_MODE: 'mock',
+    CF_ACCESS_TEAM_DOMAIN: 'placeholder.cloudflareaccess.com',
+    CF_ACCESS_AUD: '0000000000000000000000000000000b',
+    REAL_RESIDENT_DATA: 'false',
+    DARAJA_C2B_CALLBACK_TOKEN: 'example-c2b-path-token-not-real',
+    DARAJA_STK_CALLBACK_TOKEN: 'example-stk-path-token-not-real',
+    ...overrides,
+  }
+}
+
 function dlqMessage(body: MpesaInboxMessage, options?: { id?: string; attempts?: number }) {
   const ack = vi.fn()
   const retry = vi.fn()
@@ -144,13 +164,10 @@ describe('INV-03 DLQ consumer writes R2 dead-letter objects', () => {
     const r2 = createMemoryR2()
     await r2.bucket.put(INBOX_MESSAGE.r2Key, RAW_BODY)
     const { message, ack, retry } = dlqMessage(INBOX_MESSAGE)
-    const env = {
-      HYPERDRIVE: throwingHyperdrive(),
+    const env = testEnv({
       OBJECTS: r2.bucket,
       MPESA_INBOX: createQueueRecorder().queue,
-      DARAJA_C2B_CALLBACK_TOKEN: 'example-c2b-path-token-not-real',
-      DARAJA_STK_CALLBACK_TOKEN: 'example-stk-path-token-not-real',
-    } satisfies Env
+    })
 
     await handleMpesaInboxDlq(dlqBatch([message]), env, { now: NOW })
 
@@ -185,13 +202,10 @@ describe('INV-03 DLQ consumer writes R2 dead-letter objects', () => {
     const { message, ack } = dlqMessage(INBOX_MESSAGE, { id: 'queue-msg-2', attempts: 102 })
     await handleMpesaInboxDlq(
       dlqBatch([message]),
-      {
-        HYPERDRIVE: throwingHyperdrive(),
+      testEnv({
         OBJECTS: r2.bucket,
         MPESA_INBOX: createQueueRecorder().queue,
-        DARAJA_C2B_CALLBACK_TOKEN: 'example-c2b-path-token-not-real',
-        DARAJA_STK_CALLBACK_TOKEN: 'example-stk-path-token-not-real',
-      } satisfies Env,
+      }),
       { now: NOW },
     )
 
@@ -209,13 +223,10 @@ describe('INV-03 DLQ consumer writes R2 dead-letter objects', () => {
 
     await handleMpesaInboxDlq(
       dlqBatch([message]),
-      {
-        HYPERDRIVE: throwingHyperdrive(),
+      testEnv({
         OBJECTS: { put, get, head, list: vi.fn() } as unknown as R2Bucket,
         MPESA_INBOX: createQueueRecorder().queue,
-        DARAJA_C2B_CALLBACK_TOKEN: 'example-c2b-path-token-not-real',
-        DARAJA_STK_CALLBACK_TOKEN: 'example-stk-path-token-not-real',
-      } satisfies Env,
+      }),
     )
 
     expect(ack).not.toHaveBeenCalled()
@@ -251,13 +262,10 @@ describe('INV-04 dead-letter list, replay and dismiss (R2 markers)', () => {
     ])
 
     const { app, accessToken } = await staffApp('ADMIN')
-    const env = {
-      HYPERDRIVE: throwingHyperdrive(),
+    const env = testEnv({
       OBJECTS: r2.bucket,
       MPESA_INBOX: createQueueRecorder().queue,
-      DARAJA_C2B_CALLBACK_TOKEN: 'example-c2b-path-token-not-real',
-      DARAJA_STK_CALLBACK_TOKEN: 'example-stk-path-token-not-real',
-    } satisfies Env
+    })
 
     const response = await app.request(
       'http://swums.example/admin/dead-letters?open_only=true',
@@ -314,13 +322,10 @@ describe('INV-04 dead-letter list, replay and dismiss (R2 markers)', () => {
     })
 
     const { app, accessToken } = await staffApp('ADMIN')
-    const env = {
-      HYPERDRIVE: throwingHyperdrive(),
+    const env = testEnv({
       OBJECTS: r2.bucket,
       MPESA_INBOX: recorder.queue,
-      DARAJA_C2B_CALLBACK_TOKEN: 'example-c2b-path-token-not-real',
-      DARAJA_STK_CALLBACK_TOKEN: 'example-stk-path-token-not-real',
-    } satisfies Env
+    })
     // Seed a second open letter for the HTTP path.
     const secondMessage: MpesaInboxMessage = { ...INBOX_MESSAGE, correlationId: 'QAB1C2D3E5', r2Key: 'raw-callbacks/2027-01-14/QAB1C2D3E5.json' }
     const secondKey = (
@@ -382,13 +387,10 @@ describe('INV-04 dead-letter list, replay and dismiss (R2 markers)', () => {
     expect(open.items).toEqual([])
 
     const { app, accessToken } = await staffApp('ADMIN')
-    const env = {
-      HYPERDRIVE: throwingHyperdrive(),
+    const env = testEnv({
       OBJECTS: r2.bucket,
       MPESA_INBOX: createQueueRecorder().queue,
-      DARAJA_C2B_CALLBACK_TOKEN: 'example-c2b-path-token-not-real',
-      DARAJA_STK_CALLBACK_TOKEN: 'example-stk-path-token-not-real',
-    } satisfies Env
+    })
 
     const missingReason = await app.request(
       'http://swums.example/admin/dead-letters/dismiss',
@@ -433,13 +435,10 @@ describe('INV-04 RBAC and cross-token protection on dead-letter admin endpoints'
 
   it('rejects unauthenticated requests and customer portal tokens on all three endpoints', async () => {
     const r2 = createMemoryR2()
-    const env = {
-      HYPERDRIVE: throwingHyperdrive(),
+    const env = testEnv({
       OBJECTS: r2.bucket,
       MPESA_INBOX: createQueueRecorder().queue,
-      DARAJA_C2B_CALLBACK_TOKEN: 'example-c2b-path-token-not-real',
-      DARAJA_STK_CALLBACK_TOKEN: 'example-stk-path-token-not-real',
-    } satisfies Env
+    })
     const { app, bundle } = await staffApp('ADMIN')
     const customerToken = await bundle.customerAuth.mintToken({
       subject: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
@@ -486,13 +485,10 @@ describe('INV-04 RBAC and cross-token protection on dead-letter admin endpoints'
       now: NOW,
       rawBody: RAW_BODY,
     })
-    const env = {
-      HYPERDRIVE: throwingHyperdrive(),
+    const env = testEnv({
       OBJECTS: r2.bucket,
       MPESA_INBOX: createQueueRecorder().queue,
-      DARAJA_C2B_CALLBACK_TOKEN: 'example-c2b-path-token-not-real',
-      DARAJA_STK_CALLBACK_TOKEN: 'example-stk-path-token-not-real',
-    } satisfies Env
+    })
 
     for (const role of ['BILLING_CLERK', 'READER'] as const) {
       const { app, accessToken } = await staffApp(role)

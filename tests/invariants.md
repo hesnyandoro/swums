@@ -2,7 +2,7 @@
 
 Traceability catalog for the consolidated build plan, Section 6. CI checks that `INV-01` through `INV-21` each have a row, that every `implemented` row has a tagged test, and that every `INV-xx` tag in tests is a row in this file.
 
-`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off) and for the DLQ side by B1.14 in `apps/api/src/modules/payments/dlq.ts` (tagged in `tests/dead-letters-inv03-inv04.test.ts` and `tests/queue-policy.test.ts`): the DLQ consumer writes `dead-letter/<queue>/YYYY-MM-DD/<id>.json` to R2 and never touches Postgres. The inbox retry delay sequence remains B1.13.
+`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off). B1.04 extends that guard so test and production do not share Hyperdrive configs, R2 buckets, or queues, and so the production as-of clock stays off. B1.14 adds the DLQ side in `apps/api/src/modules/payments/dlq.ts` (tagged in `tests/dead-letters-inv03-inv04.test.ts` and `tests/queue-policy.test.ts`): the DLQ consumer writes `dead-letter/<queue>/YYYY-MM-DD/<id>.json` to R2 and never touches Postgres. The inbox retry delay sequence remains B1.13.
 
 `INV-04` is implemented by B1.14 in `apps/api/src/modules/payments/dead-letters.ts` and tagged in `tests/dead-letters-inv03-inv04.test.ts`: listing reads R2 only (works with Hyperdrive throwing), replay re-enqueues the original inbox message and writes a `dead-letter-handled/` marker, dismiss requires a reason and never rewrites the dead-letter object. Cleanup of handled objects after ~12 months remains B2.10.
 
@@ -14,6 +14,8 @@ Traceability catalog for the consolidated build plan, Section 6. CI checks that 
 
 `INV-05` and `INV-06` are implemented by B1.08 in `db/migrations/` (Schema B) and tagged in `tests/schema-b.test.ts`: `app_rw` has INSERT/SELECT only on ledger, allocations and payment corrections; append-only triggers block UPDATE/DELETE; posted invoices and lines are immutable by trigger; `InvoiceLine.amount_kes` is `NUMERIC(14,3)` so §11 water/rounding lines store exactly; ADJUSTMENT, DEPOSIT_OFFSET and REFUND ledger inserts fail; deposit stays 0.
 
+`INV-07` is implemented by B1.11 in `apps/api/src/modules/ledger/` and tagged in `tests/ledger-allocation.test.ts`: append-only ledger posts with exact NUMERIC(14,2) arithmetic; balance is always `SUM(ledger)`; allocation is oldest-first (opening balance / invoice / debit note, then late fees) with account-row locking; no unallocated credit while a debit remains unpaid; overpayment credit carries forward and auto-allocates to a later invoice; concurrent and idempotent posts do not double-allocate. Payment moves that lock two accounts in id order remain B1.17.
+
 `INV-16` is implemented for the pure `iat` check by B1.10 in `apps/api/src/auth/iat-check.ts` and tagged in `tests/auth-iat.test.ts` (and the portal middleware path in `tests/auth-principal.test.ts`): reject only when `iat < floor(epoch_seconds(linked_at)) − 2`. The end-to-end unlink/relink database test and `signOut({scope:'others'})` order remain B3.01 / F3.4.
 
 `INV-17` is implemented by B1.10 in `apps/api/src/auth/middleware.ts` and `ownership.ts`, tagged in `tests/auth-principal.test.ts`: staff routes accept only the Access token, `/portal/*` accepts only the Supabase token, and object-level ownership returns 404/403 for another customer's resource.
@@ -24,11 +26,11 @@ Every other invariant is pending its owning item.
 | --- | --- | --- | --- |
 | INV-01 | pending | B1.13 | Atomic ingestion: one transaction locks the account, inserts Payment, posts the ledger entry, allocates, and writes the receipt row; SMS is enqueued only after commit. |
 | INV-02 | implemented | B1.12 | Queue first: raw body to R2, then to mpesa-inbox, both awaited, before Daraja gets success. No Postgres on the request path. Never ctx.waitUntil. |
-| INV-03 | implemented | B1.01, B1.14 | Queue retries and DLQ: max_retries 100, 14-day retention, DLQ mpesa-inbox-dlq. CI guard covers config; B1.14 DLQ consumer writes R2 dead-letter objects (no Postgres). Inbox retry delay sequence remains B1.13. |
+| INV-03 | implemented | B1.01, B1.04, B1.14 | Queue retries and DLQ: max_retries 100, 14-day retention, env-separated DLQs. CI guard covers config and environment separation; B1.14 DLQ consumer writes R2 dead-letter objects (no Postgres). Inbox retry delay sequence remains B1.13. |
 | INV-04 | implemented | B1.14 | Dead-letter handled state lives in R2 under dead-letter-handled/. The object is never rewritten. Listing uses R2 only. Cleanup of handled objects after about 12 months remains B2.10. |
 | INV-05 | implemented | B1.08 | Append-only ledger, allocations, and posted invoices. app_rw has INSERT and SELECT only on the protected tables. |
 | INV-06 | implemented | B1.08 | ADJUSTMENT, DEPOSIT_OFFSET, and REFUND are rejected at launch. No deposit. |
-| INV-07 | pending | B1.11 | Allocation is oldest first, invoices then late fees, with the available-credit formula, locking accounts in id order. |
+| INV-07 | implemented | B1.11 | Allocation is oldest first, invoices then late fees, with the available-credit formula, locking accounts in id order. |
 | INV-08 | pending | B1.17 | A waiver reverses allocations, posts the credit note, sets WAIVED, and re-runs allocation in one transaction. A second waiver is rejected. |
 | INV-09 | implemented | B1.06 | Money is NUMERIC, never a float. The invoice total rounds half-up to whole shillings, with a ROUNDING line. |
 | INV-10 | implemented | B1.07 | Catch-up billing: one invoice, one WATER line per 25th-to-25th slice, remainder on the last slice. |

@@ -1,15 +1,11 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import type { Env } from '../../env'
-import {
-  DEAD_LETTER_QUEUE_NAME,
-  isMpesaInboxMessage,
-  writeDeadLetterObject,
-} from './dead-letters'
+import { isMpesaInboxDlq, isMpesaInboxMessage, writeDeadLetterObject } from './dead-letters'
 import type { MpesaInboxMessage } from './inbox'
 
 /**
- * INV-03 DLQ consumer for mpesa-inbox-dlq.
+ * INV-03 DLQ consumer for mpesa-inbox(-local|-test)?-dlq.
  * Writes dead-letter/<queue>/YYYY-MM-DD/<id>.json to R2 and acks.
  * Never touches Postgres (the database may be what failed).
  */
@@ -18,8 +14,8 @@ export async function handleMpesaInboxDlq(
   env: Env,
   options?: { now?: Date },
 ): Promise<void> {
-  // Guard: this handler is only for the payment DLQ.
-  if (batch.queue !== DEAD_LETTER_QUEUE_NAME) {
+  // Guard: this handler is only for the payment DLQ (any environment name).
+  if (!isMpesaInboxDlq(batch.queue)) {
     throw new Error(`DLQ handler received unexpected queue "${batch.queue}"`)
   }
 

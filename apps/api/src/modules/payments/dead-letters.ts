@@ -3,9 +3,17 @@
 import type { DeadLetter } from '@swums/api-contract'
 import { nairobiDateString, type MpesaInboxMessage } from './inbox'
 
-/** Spec §5.3 inbox queue name (kept local so the Worker never imports scripts/). */
+/** Spec §5.3 logical inbox name used in R2 dead-letter paths (contract examples). */
 export const INBOX_QUEUE_NAME = 'mpesa-inbox' as const
+/** Production DLQ name; local/test use env-suffixed names (see queue-policy.json). */
 export const DEAD_LETTER_QUEUE_NAME = 'mpesa-inbox-dlq' as const
+
+const MPESA_INBOX_DLQ = /^mpesa-inbox(?:-local|-test)?-dlq$/
+
+/** True for local, test, or production mpesa-inbox dead-letter queues (B1.04 / B1.14). */
+export function isMpesaInboxDlq(queueName: string): boolean {
+  return MPESA_INBOX_DLQ.test(queueName)
+}
 
 export const DEAD_LETTER_PREFIX = 'dead-letter/'
 export const DEAD_LETTER_HANDLED_PREFIX = 'dead-letter-handled/'

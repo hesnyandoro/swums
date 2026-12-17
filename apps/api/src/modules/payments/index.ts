@@ -12,6 +12,7 @@ export {
   deadLetterHandledR2Key,
   deadLetterR2Key,
   dismissDeadLetter,
+  isMpesaInboxDlq,
   isMpesaInboxMessage,
   listDeadLettersFromR2,
   noteOpenDeadLetter,

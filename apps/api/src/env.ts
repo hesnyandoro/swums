@@ -2,27 +2,50 @@
 
 import type { MpesaInboxMessage } from './modules/payments/inbox'
 
+/**
+ * Bindings and non-secret vars. The names are the same in every environment.
+ * wrangler.toml points them at different Hyperdrive configs, buckets, and queues.
+ * Daraja path tokens, SMS keys, hook signing keys, and role passwords are Worker
+ * secrets, not committed vars.
+ */
 export interface Env {
   /**
-   * Present for modules that need Postgres. Callback handlers (INV-02) must
-   * never read this binding on the request path.
+   * Caching disabled. Balances, payments, invoices, and reads after writes.
+   * Callback handlers (INV-02) must never read this binding on the request path.
    */
   HYPERDRIVE: Hyperdrive
+  /** Cached Hyperdrive config. Dashboards and reports only. */
+  HYPERDRIVE_CACHED: Hyperdrive
   OBJECTS: R2Bucket
+  /** Static site built from apps/web. API paths that are not files fall through. */
+  ASSETS: Fetcher
   MPESA_INBOX: Queue<MpesaInboxMessage>
+  /** "local", "test", or "production". */
+  ENVIRONMENT: string
+  /** "true" or "false". Phase 1 keeps this "false" in every environment. */
+  RESIDENT_SIGNIN_ENABLED: string
+  /** "true" only outside production. The production value is "false". */
+  AS_OF_CLOCK_ENABLED: string
+  /** "fake" on local and test. "supabase" on production. */
+  CUSTOMER_AUTH_ADAPTER: string
+  /** "mock", "daraja-sandbox", or "phase1-stub". */
+  PAYMENTS_MODE: string
+  /** Standing mode is "mock". Live SMS is an exit test, not the committed config. */
+  SMS_MODE: string
+  /** Placeholder in git. The deploy workflow may substitute a GitHub variable. */
+  CF_ACCESS_TEAM_DOMAIN: string
+  /** Placeholder in git. One Access application covers /admin and /read. */
+  CF_ACCESS_AUD: string
+  /** Always "false" in Phase 1. A declaration the config guard enforces. */
+  REAL_RESIDENT_DATA: string
   /** Unguessable path token for POST /cb/daraja/c2b/{token}. Worker secret. */
   DARAJA_C2B_CALLBACK_TOKEN: string
   /** Unguessable path token for POST /cb/daraja/stk/{token}. Worker secret. */
   DARAJA_STK_CALLBACK_TOKEN: string
   /**
-   * Auth secrets (wrangler secret put). Never commit real values.
-   * Optional in the type so local/unit tests can inject AuthServices instead.
+   * Optional so local unit tests can omit Supabase. Never commit a real value.
+   * Prefer JWKS; this is the legacy HS256 secret when the project still uses it.
    */
-  CF_ACCESS_TEAM_DOMAIN?: string
-  CF_ACCESS_AUD?: string
   SUPABASE_URL?: string
-  /** Legacy HS256 secret when the project has not moved to asymmetric JWKS. */
   SUPABASE_JWT_SECRET?: string
-  /** When "false", portal auth answers SIGNIN_DISABLED (spec §9.1). */
-  RESIDENT_SIGNIN_ENABLED?: string
 }

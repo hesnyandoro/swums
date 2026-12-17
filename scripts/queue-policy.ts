@@ -1,22 +1,105 @@
 export const INBOX_QUEUE = 'mpesa-inbox'
 export const DEAD_LETTER_QUEUE = 'mpesa-inbox-dlq'
 export const RETENTION_SECONDS = 1_209_600
+export const LOCAL_DATABASE_URL = 'postgresql://swums@127.0.0.1:5432/swums'
+export const ACCESS_TEAM_PLACEHOLDER = 'placeholder.cloudflareaccess.com'
 
-const CONSUMER_HEADERS = [
-  'queues.consumers',
-  'env.test.queues.consumers',
-  'env.production.queues.consumers',
-] as const
+const PLACEHOLDER_ID = /^0{31}[0-9a-f]$/
 
-const PRODUCER_HEADERS = [
-  'queues.producers',
-  'env.test.queues.producers',
-  'env.production.queues.producers',
-] as const
+const ENV_ORDER = ['local', 'test', 'production'] as const
+type EnvName = (typeof ENV_ORDER)[number]
+
+const BLOCKS: Record<
+  EnvName,
+  {
+    worker: string | null
+    workerName: string
+    hyperdrive: string
+    r2: string
+    consumer: string
+    producer: string
+    vars: string
+    assets: string
+  }
+> = {
+  local: {
+    worker: null,
+    workerName: 'swums-api',
+    hyperdrive: 'hyperdrive',
+    r2: 'r2_buckets',
+    consumer: 'queues.consumers',
+    producer: 'queues.producers',
+    vars: 'vars',
+    assets: 'assets',
+  },
+  test: {
+    worker: 'env.test',
+    workerName: 'swums-api-test',
+    hyperdrive: 'env.test.hyperdrive',
+    r2: 'env.test.r2_buckets',
+    consumer: 'env.test.queues.consumers',
+    producer: 'env.test.queues.producers',
+    vars: 'env.test.vars',
+    assets: 'env.test.assets',
+  },
+  production: {
+    worker: 'env.production',
+    workerName: 'swums-prod',
+    hyperdrive: 'env.production.hyperdrive',
+    r2: 'env.production.r2_buckets',
+    consumer: 'env.production.queues.consumers',
+    producer: 'env.production.queues.producers',
+    vars: 'env.production.vars',
+    assets: 'env.production.assets',
+  },
+}
+
+const EXPECTED_VARS: Record<EnvName, Record<string, string>> = {
+  local: {
+    ENVIRONMENT: 'local',
+    RESIDENT_SIGNIN_ENABLED: 'false',
+    AS_OF_CLOCK_ENABLED: 'true',
+    CUSTOMER_AUTH_ADAPTER: 'fake',
+    PAYMENTS_MODE: 'mock',
+    SMS_MODE: 'mock',
+    CF_ACCESS_TEAM_DOMAIN: ACCESS_TEAM_PLACEHOLDER,
+    REAL_RESIDENT_DATA: 'false',
+  },
+  test: {
+    ENVIRONMENT: 'test',
+    RESIDENT_SIGNIN_ENABLED: 'false',
+    AS_OF_CLOCK_ENABLED: 'true',
+    CUSTOMER_AUTH_ADAPTER: 'fake',
+    PAYMENTS_MODE: 'daraja-sandbox',
+    SMS_MODE: 'mock',
+    CF_ACCESS_TEAM_DOMAIN: ACCESS_TEAM_PLACEHOLDER,
+    REAL_RESIDENT_DATA: 'false',
+  },
+  production: {
+    ENVIRONMENT: 'production',
+    RESIDENT_SIGNIN_ENABLED: 'false',
+    AS_OF_CLOCK_ENABLED: 'false',
+    CUSTOMER_AUTH_ADAPTER: 'supabase',
+    PAYMENTS_MODE: 'phase1-stub',
+    SMS_MODE: 'mock',
+    CF_ACCESS_TEAM_DOMAIN: ACCESS_TEAM_PLACEHOLDER,
+    REAL_RESIDENT_DATA: 'false',
+  },
+}
+
+type EnvironmentQueues = {
+  inbox: string
+  deadLetterQueue: string
+  producerBinding: string
+  maxRetries: number
+  messageRetentionSeconds: number
+}
 
 export type QueuePolicy = {
   retentionCommand: string
   allowedQueueNames: string[]
+  queues: { name: string; messageRetentionSeconds: number; role: string }[]
+  environments: Record<EnvName, EnvironmentQueues>
   inbox: {
     name: string
     producerBinding: string
@@ -70,11 +153,73 @@ export function parseTomlBlocks(source: string): { top: Record<string, string>; 
 }
 
 /**
- * INV-03 config guard: max_retries 100, DLQ mpesa-inbox-dlq, 14-day retention,
- * and production workers_dev / preview_urls off. Also rejects queue names
- * outside §5.3 (mpesa-inbox and its dead-letter queue).
+ * INV-03 config guard: max_retries 100, production DLQ mpesa-inbox-dlq, 14-day
+ * retention, and production workers_dev / preview_urls off. Also rejects shared
+ * Hyperdrive ids, R2 buckets, and queues between test and production, and a
+ * production as-of clock.
  */
 export function assertQueueConfig(toml: string, policy: QueuePolicy): void {
+  assertPolicy(policy)
+  assertNoCommittedSecrets(toml)
+
+  const allowed = new Set(policy.allowedQueueNames)
+  const { top, blocks } = parseTomlBlocks(toml)
+  const production = oneBlock(blocks, 'env.production')
+  if (production.values.workers_dev !== 'false') {
+    throw new Error('INV-03: production workers_dev must be false')
+  }
+  if (production.values.preview_urls !== 'false') {
+    throw new Error('INV-03: production preview_urls must be false')
+  }
+
+  const hyperdriveIds: string[] = []
+  const buckets: string[] = []
+  const queueNames: string[] = []
+  const audiences: string[] = []
+
+  for (const envName of ENV_ORDER) {
+    const spec = BLOCKS[envName]
+    const queues = policy.environments[envName]
+    const workerValues = spec.worker === null ? top : oneBlock(blocks, spec.worker).values
+    if (workerValues.name !== spec.workerName) {
+      throw new Error(`config: ${envName} Worker name must be ${spec.workerName}`)
+    }
+
+    hyperdriveIds.push(...assertHyperdrive(blocks, spec.hyperdrive, envName))
+    buckets.push(assertBucket(blocks, spec.r2))
+    queueNames.push(queues.inbox, queues.deadLetterQueue)
+    assertConsumer(blocks, spec.consumer, queues)
+    assertProducer(blocks, spec.producer, queues)
+    audiences.push(assertVars(blocks, spec.vars, envName))
+    assertAssets(blocks, spec.assets)
+  }
+
+  assertUnique('Hyperdrive ids', hyperdriveIds)
+  assertUnique('R2 buckets', buckets)
+  assertUnique('queue names', queueNames)
+  assertUnique('Access audience placeholders', audiences)
+  assertDisjoint('a Hyperdrive id', hyperdriveIdsFor(blocks, 'test'), hyperdriveIdsFor(blocks, 'production'))
+  assertDisjoint('an R2 bucket', [assertBucket(blocks, BLOCKS.test.r2)], [assertBucket(blocks, BLOCKS.production.r2)])
+  if (
+    policy.environments.test.inbox === policy.environments.production.inbox ||
+    policy.environments.test.deadLetterQueue === policy.environments.production.deadLetterQueue
+  ) {
+    throw new Error('config: test and production must not share queues')
+  }
+
+  for (const block of blocks) {
+    const queue = block.values.queue
+    if (queue !== undefined && !allowed.has(queue)) {
+      throw new Error(`INV-03: unexpected queue "${queue}" in [[${block.header}]]`)
+    }
+    const deadLetter = block.values.dead_letter_queue
+    if (deadLetter !== undefined && !allowed.has(deadLetter)) {
+      throw new Error(`INV-03: unexpected dead letter queue "${deadLetter}"`)
+    }
+  }
+}
+
+function assertPolicy(policy: QueuePolicy): void {
   if (policy.inbox.name !== INBOX_QUEUE) {
     throw new Error(`INV-03: inbox queue must be ${INBOX_QUEUE}`)
   }
@@ -102,110 +247,208 @@ export function assertQueueConfig(toml: string, policy: QueuePolicy): void {
   if (!policy.retentionCommand.includes(String(RETENTION_SECONDS))) {
     throw new Error(`INV-03: retention command must record ${RETENTION_SECONDS} seconds`)
   }
+  if (policy.environments.production.inbox !== INBOX_QUEUE) {
+    throw new Error(`INV-03: production inbox queue must be ${INBOX_QUEUE}`)
+  }
+  if (policy.environments.production.deadLetterQueue !== DEAD_LETTER_QUEUE) {
+    throw new Error(`INV-03: production dead letter queue must be ${DEAD_LETTER_QUEUE}`)
+  }
+  if (
+    policy.environments.test.inbox === policy.environments.production.inbox ||
+    policy.environments.test.deadLetterQueue === policy.environments.production.deadLetterQueue
+  ) {
+    throw new Error('config: test and production must not share queues')
+  }
+
+  const declared = new Set<string>()
+  for (const envName of ENV_ORDER) {
+    const env = policy.environments[envName]
+    if (env.maxRetries !== 100) {
+      throw new Error(`INV-03: ${envName} max_retries must be 100`)
+    }
+    if (env.messageRetentionSeconds !== RETENTION_SECONDS) {
+      throw new Error(`INV-03: ${envName} retention must be ${RETENTION_SECONDS} seconds`)
+    }
+    if (env.producerBinding !== 'MPESA_INBOX') {
+      throw new Error(`INV-03: ${envName} producer binding must be MPESA_INBOX`)
+    }
+    if (env.inbox === env.deadLetterQueue) {
+      throw new Error(`INV-03: ${envName} inbox and dead letter queue must differ`)
+    }
+    declared.add(env.inbox)
+    declared.add(env.deadLetterQueue)
+  }
 
   const allowed = new Set(policy.allowedQueueNames)
-  if (allowed.size !== 2 || !allowed.has(INBOX_QUEUE) || !allowed.has(DEAD_LETTER_QUEUE)) {
-    throw new Error(`INV-03: allowed queues are only ${INBOX_QUEUE} and ${DEAD_LETTER_QUEUE}`)
+  if (allowed.size !== declared.size || [...declared].some((name) => !allowed.has(name))) {
+    throw new Error('INV-03: allowedQueueNames must be exactly the environment queue names')
   }
-
-  const { blocks } = parseTomlBlocks(toml)
-  const production = blocks.filter((block) => block.header === 'env.production')
-  if (production.length !== 1) {
-    throw new Error('INV-03: [env.production] must be declared once')
+  if (!policy.queues || policy.queues.length !== declared.size) {
+    throw new Error('INV-03: queues must list every environment queue once')
   }
-  const prod = production[0]
-  if (!prod) {
-    throw new Error('INV-03: [env.production] must be declared once')
+  const listed = new Set<string>()
+  for (const queue of policy.queues) {
+    if (queue.messageRetentionSeconds !== RETENTION_SECONDS) {
+      throw new Error(`INV-03: ${queue.name} retention must be ${RETENTION_SECONDS} seconds`)
+    }
+    if (!declared.has(queue.name)) {
+      throw new Error(`INV-03: unexpected queue "${queue.name}" in queue policy`)
+    }
+    listed.add(queue.name)
   }
-  if (prod.values.workers_dev !== 'false') {
-    throw new Error('INV-03: production workers_dev must be false')
+  if (listed.size !== declared.size) {
+    throw new Error('INV-03: queues must list every environment queue once')
   }
-  if (prod.values.preview_urls !== 'false') {
-    throw new Error('INV-03: production preview_urls must be false')
-  }
-
-  for (const header of CONSUMER_HEADERS) {
-    const matches = blocks.filter((block) => block.header === header)
-    if (matches.length !== 2) {
-      throw new Error(`INV-03: expected inbox and DLQ consumers under [[${header}]]`)
-    }
-    const byQueue = new Map(matches.map((block) => [block.values.queue, block.values]))
-
-    const inbox = byQueue.get(INBOX_QUEUE)
-    if (!inbox) {
-      throw new Error(`INV-03: missing [[${header}]] for ${INBOX_QUEUE}`)
-    }
-    if (inbox.max_retries !== '100') {
-      throw new Error(`INV-03: [[${header}]] ${INBOX_QUEUE} max_retries must be 100`)
-    }
-    if (inbox.dead_letter_queue !== DEAD_LETTER_QUEUE) {
-      throw new Error(`INV-03: [[${header}]] ${INBOX_QUEUE} dead_letter_queue must be ${DEAD_LETTER_QUEUE}`)
-    }
-
-    const dlq = byQueue.get(DEAD_LETTER_QUEUE)
-    if (!dlq) {
-      throw new Error(`INV-03: missing [[${header}]] for ${DEAD_LETTER_QUEUE}`)
-    }
-    if (dlq.max_retries !== '100') {
-      throw new Error(`INV-03: [[${header}]] ${DEAD_LETTER_QUEUE} max_retries must be 100`)
-    }
-    // DLQ consumer writes to R2 and acks; a nested DLQ would invent a third queue.
-    if (dlq.dead_letter_queue !== undefined) {
-      throw new Error(`INV-03: [[${header}]] ${DEAD_LETTER_QUEUE} must not declare a nested dead_letter_queue`)
-    }
-  }
-
-  for (const header of PRODUCER_HEADERS) {
-    const matches = blocks.filter((block) => block.header === header)
-    if (matches.length !== 1) {
-      throw new Error(`INV-03: expected one [[${header}]]`)
-    }
-    const values = matches[0]?.values
-    if (!values || values.queue !== INBOX_QUEUE || values.binding !== 'MPESA_INBOX') {
-      throw new Error(`INV-03: [[${header}]] must produce to ${INBOX_QUEUE} as MPESA_INBOX`)
-    }
-  }
-
-  for (const block of blocks) {
-    const queue = block.values.queue
-    if (queue !== undefined && !allowed.has(queue)) {
-      throw new Error(`INV-03: unexpected queue "${queue}" in [[${block.header}]]`)
-    }
-    const deadLetter = block.values.dead_letter_queue
-    if (deadLetter !== undefined && deadLetter !== DEAD_LETTER_QUEUE) {
-      throw new Error(`INV-03: unexpected dead letter queue "${deadLetter}"`)
-    }
-  }
-
-  assertBindingPlaceholders(blocks)
 }
 
-function assertBindingPlaceholders(blocks: TomlBlock[]): void {
-  const hyperdriveIds = new Map<string, string>()
-  for (const header of ['hyperdrive', 'env.test.hyperdrive', 'env.production.hyperdrive']) {
-    const matches = blocks.filter((block) => block.header === header)
-    if (matches.length !== 1) {
-      throw new Error(`config: expected one [[${header}]] placeholder`)
-    }
-    const id = matches[0]?.values.id
-    if (!id) {
-      throw new Error(`config: [[${header}]] needs a placeholder id`)
-    }
-    hyperdriveIds.set(header, id)
+function assertHyperdrive(blocks: TomlBlock[], header: string, envName: EnvName): string[] {
+  const matches = blocks.filter((block) => block.header === header)
+  if (matches.length !== 2) {
+    throw new Error(`config: expected two [[${header}]] bindings (HYPERDRIVE and HYPERDRIVE_CACHED)`)
   }
-  const ids = [...hyperdriveIds.values()]
-  if (new Set(ids).size !== ids.length) {
-    throw new Error('config: local, test, and production Hyperdrive ids must differ')
+  const byBinding = new Map(matches.map((block) => [block.values.binding, block.values]))
+  const ids: string[] = []
+  for (const binding of ['HYPERDRIVE', 'HYPERDRIVE_CACHED']) {
+    const values = byBinding.get(binding)
+    const id = values?.id ?? ''
+    if (!PLACEHOLDER_ID.test(id)) {
+      throw new Error(`config: [[${header}]] ${binding} id must stay a placeholder`)
+    }
+    const localUrl = values?.localConnectionString
+    if (envName === 'local') {
+      if (localUrl !== LOCAL_DATABASE_URL) {
+        throw new Error('config: local Hyperdrive must point at the Docker Postgres URL')
+      }
+    } else if (localUrl !== undefined) {
+      throw new Error(`config: ${envName} Hyperdrive must not set localConnectionString`)
+    }
+    ids.push(id)
+  }
+  return ids
+}
+
+function hyperdriveIdsFor(blocks: TomlBlock[], envName: EnvName): string[] {
+  return assertHyperdrive(blocks, BLOCKS[envName].hyperdrive, envName)
+}
+
+function assertBucket(blocks: TomlBlock[], header: string): string {
+  const matches = blocks.filter((block) => block.header === header)
+  if (matches.length !== 1 || matches[0]?.values.binding !== 'OBJECTS') {
+    throw new Error(`config: expected one [[${header}]] OBJECTS placeholder`)
+  }
+  const bucket = matches[0]?.values.bucket_name ?? ''
+  if (!bucket.startsWith('swums-objects-') || !bucket.endsWith('-placeholder')) {
+    throw new Error(`config: [[${header}]] bucket_name must stay a placeholder`)
+  }
+  return bucket
+}
+
+function assertConsumer(blocks: TomlBlock[], header: string, queues: EnvironmentQueues): void {
+  const matches = blocks.filter((block) => block.header === header)
+  if (matches.length !== 2) {
+    throw new Error(`INV-03: expected inbox and DLQ consumers under [[${header}]]`)
+  }
+  const byQueue = new Map(matches.map((block) => [block.values.queue, block.values]))
+
+  const inbox = byQueue.get(queues.inbox)
+  if (!inbox) {
+    throw new Error(`INV-03: missing [[${header}]] for ${queues.inbox}`)
+  }
+  if (inbox.max_retries !== '100') {
+    throw new Error(`INV-03: [[${header}]] ${queues.inbox} max_retries must be 100`)
+  }
+  if (inbox.dead_letter_queue !== queues.deadLetterQueue) {
+    throw new Error(`INV-03: [[${header}]] ${queues.inbox} dead_letter_queue must be ${queues.deadLetterQueue}`)
+  }
+  if (inbox.max_batch_size !== '10') {
+    throw new Error(`INV-03: [[${header}]] ${queues.inbox} max_batch_size must be 10`)
   }
 
-  for (const header of ['r2_buckets', 'env.test.r2_buckets', 'env.production.r2_buckets']) {
-    const matches = blocks.filter((block) => block.header === header)
-    if (matches.length !== 1 || matches[0]?.values.binding !== 'OBJECTS') {
-      throw new Error(`config: expected one [[${header}]] OBJECTS placeholder`)
+  const dlq = byQueue.get(queues.deadLetterQueue)
+  if (!dlq) {
+    throw new Error(`INV-03: missing [[${header}]] for ${queues.deadLetterQueue}`)
+  }
+  if (dlq.max_retries !== '100') {
+    throw new Error(`INV-03: [[${header}]] ${queues.deadLetterQueue} max_retries must be 100`)
+  }
+  if (dlq.max_batch_size !== '10') {
+    throw new Error(`INV-03: [[${header}]] ${queues.deadLetterQueue} max_batch_size must be 10`)
+  }
+  // DLQ consumer writes to R2 and acks; a nested DLQ would invent another queue.
+  if (dlq.dead_letter_queue !== undefined) {
+    throw new Error(`INV-03: [[${header}]] ${queues.deadLetterQueue} must not declare a nested dead_letter_queue`)
+  }
+}
+
+function assertProducer(blocks: TomlBlock[], header: string, queues: EnvironmentQueues): void {
+  const matches = blocks.filter((block) => block.header === header)
+  if (matches.length !== 1) {
+    throw new Error(`INV-03: expected one [[${header}]]`)
+  }
+  const values = matches[0]?.values
+  if (!values || values.queue !== queues.inbox || values.binding !== 'MPESA_INBOX') {
+    throw new Error(`INV-03: [[${header}]] must produce to ${queues.inbox} as MPESA_INBOX`)
+  }
+}
+
+function assertVars(blocks: TomlBlock[], header: string, envName: EnvName): string {
+  const values = oneBlock(blocks, header).values
+  for (const [key, expected] of Object.entries(EXPECTED_VARS[envName])) {
+    if (values[key] !== expected) {
+      throw new Error(`config: ${envName} ${key} must be "${expected}"`)
     }
-    const bucket = matches[0]?.values.bucket_name ?? ''
-    if (!bucket.includes('placeholder')) {
-      throw new Error(`config: [[${header}]] bucket_name must stay a placeholder`)
+  }
+  const aud = values.CF_ACCESS_AUD ?? ''
+  if (!PLACEHOLDER_ID.test(aud)) {
+    throw new Error(`config: ${envName} CF_ACCESS_AUD must stay a placeholder`)
+  }
+  return aud
+}
+
+function assertAssets(blocks: TomlBlock[], header: string): void {
+  const values = oneBlock(blocks, header).values
+  if (values.directory !== '../web/dist' || values.binding !== 'ASSETS') {
+    throw new Error(`config: [${header}] must serve ../web/dist as ASSETS`)
+  }
+  if (values.html_handling !== 'auto-trailing-slash' || values.not_found_handling !== 'none') {
+    throw new Error(`config: [${header}] must not use a single-page fallback`)
+  }
+}
+
+function oneBlock(blocks: TomlBlock[], header: string): TomlBlock {
+  const matches = blocks.filter((block) => block.header === header)
+  if (matches.length !== 1 || !matches[0]) {
+    throw new Error(`config: expected one [${header}]`)
+  }
+  return matches[0]
+}
+
+function assertUnique(label: string, values: string[]): void {
+  if (new Set(values).size !== values.length) {
+    throw new Error(`config: ${label} must be unique across local, test, and production`)
+  }
+}
+
+function assertDisjoint(label: string, left: string[], right: string[]): void {
+  const rightSet = new Set(right)
+  for (const value of left) {
+    if (rightSet.has(value)) {
+      throw new Error(`config: test and production must not share ${label}`)
+    }
+  }
+}
+
+function assertNoCommittedSecrets(toml: string): void {
+  if (/account_id\s*=/i.test(toml)) {
+    throw new Error('config: wrangler.toml must not contain account_id')
+  }
+  if (/supabase\.co|neon\.tech|api\.cloudflare\.com/i.test(toml)) {
+    throw new Error('config: wrangler.toml must not name a live database or Cloudflare API host')
+  }
+  const urls = toml.match(/postgres(?:ql)?:\/\/[^\s"]+/gi) ?? []
+  for (const url of urls) {
+    if (url !== LOCAL_DATABASE_URL) {
+      throw new Error('config: the only committed Postgres URL is the local Docker connection')
     }
   }
 }

@@ -14,9 +14,9 @@ import {
 import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
 import {
-  DEAD_LETTER_QUEUE_NAME,
   callbackImplementations,
   handleMpesaInboxDlq,
+  isMpesaInboxDlq,
   type MpesaInboxMessage,
 } from './modules/payments'
 import { deadLetterImplementations } from './routes/dead-letters'
@@ -79,7 +79,7 @@ export default {
    * mpesa-inbox-dlq is handled here (B1.14 / INV-03): write R2, never Postgres.
    */
   async queue(batch: MessageBatch, env: Env): Promise<void> {
-    if (batch.queue === DEAD_LETTER_QUEUE_NAME) {
+    if (isMpesaInboxDlq(batch.queue)) {
       await handleMpesaInboxDlq(batch as MessageBatch<MpesaInboxMessage>, env)
       return
     }
