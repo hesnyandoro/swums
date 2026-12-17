@@ -345,24 +345,38 @@ function assertBucket(blocks: TomlBlock[], header: string): string {
 
 function assertConsumer(blocks: TomlBlock[], header: string, queues: EnvironmentQueues): void {
   const matches = blocks.filter((block) => block.header === header)
-  if (matches.length !== 1) {
-    throw new Error(`INV-03: expected one [[${header}]] for ${queues.inbox}`)
+  if (matches.length !== 2) {
+    throw new Error(`INV-03: expected inbox and DLQ consumers under [[${header}]]`)
   }
-  const values = matches[0]?.values
-  if (!values) {
-    throw new Error(`INV-03: missing [[${header}]]`)
+  const byQueue = new Map(matches.map((block) => [block.values.queue, block.values]))
+
+  const inbox = byQueue.get(queues.inbox)
+  if (!inbox) {
+    throw new Error(`INV-03: missing [[${header}]] for ${queues.inbox}`)
   }
-  if (values.queue !== queues.inbox) {
-    throw new Error(`INV-03: [[${header}]] queue must be ${queues.inbox}`)
+  if (inbox.max_retries !== '100') {
+    throw new Error(`INV-03: [[${header}]] ${queues.inbox} max_retries must be 100`)
   }
-  if (values.max_retries !== '100') {
-    throw new Error(`INV-03: [[${header}]] max_retries must be 100`)
+  if (inbox.dead_letter_queue !== queues.deadLetterQueue) {
+    throw new Error(`INV-03: [[${header}]] ${queues.inbox} dead_letter_queue must be ${queues.deadLetterQueue}`)
   }
-  if (values.dead_letter_queue !== queues.deadLetterQueue) {
-    throw new Error(`INV-03: [[${header}]] dead_letter_queue must be ${queues.deadLetterQueue}`)
+  if (inbox.max_batch_size !== '10') {
+    throw new Error(`INV-03: [[${header}]] ${queues.inbox} max_batch_size must be 10`)
   }
-  if (values.max_batch_size !== '10') {
-    throw new Error(`INV-03: [[${header}]] max_batch_size must be 10`)
+
+  const dlq = byQueue.get(queues.deadLetterQueue)
+  if (!dlq) {
+    throw new Error(`INV-03: missing [[${header}]] for ${queues.deadLetterQueue}`)
+  }
+  if (dlq.max_retries !== '100') {
+    throw new Error(`INV-03: [[${header}]] ${queues.deadLetterQueue} max_retries must be 100`)
+  }
+  if (dlq.max_batch_size !== '10') {
+    throw new Error(`INV-03: [[${header}]] ${queues.deadLetterQueue} max_batch_size must be 10`)
+  }
+  // DLQ consumer writes to R2 and acks; a nested DLQ would invent another queue.
+  if (dlq.dead_letter_queue !== undefined) {
+    throw new Error(`INV-03: [[${header}]] ${queues.deadLetterQueue} must not declare a nested dead_letter_queue`)
   }
 }
 

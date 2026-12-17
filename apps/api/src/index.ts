@@ -13,11 +13,17 @@ import {
 } from './auth'
 import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
-import { callbackImplementations } from './modules/payments'
+import {
+  callbackImplementations,
+  handleMpesaInboxDlq,
+  isMpesaInboxDlq,
+  type MpesaInboxMessage,
+} from './modules/payments'
+import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
 
 export type { Env }
-export { meImplementations }
+export { meImplementations, deadLetterImplementations }
 export * from './auth'
 
 export interface CreateAppOptions extends CreateAuthServicesOptions {
@@ -49,12 +55,18 @@ export function createApp(options: CreateAppOptions = {}) {
     app.use('/admin/*', staffAuth)
     // Desk roles only on /admin/*; READER is limited to /read/api/* (spec §9.1).
     app.use('/admin/*', requirePermission('staff:me'))
+    // B1.14: dead-letter list / replay / dismiss need dead_letters:manage (ADMIN).
+    app.use('/admin/dead-letters', requirePermission('dead_letters:manage'))
+    app.use('/admin/dead-letters/*', requirePermission('dead_letters:manage'))
     app.use('/read/api/*', staffAuth)
     app.use('/read/api/*', requirePermission('reader:sync'))
     app.use('/portal/*', portalAuth)
   }
 
-  app.route('/', createContractApp([...meImplementations, ...callbackImplementations]))
+  app.route(
+    '/',
+    createContractApp([...meImplementations, ...callbackImplementations, ...deadLetterImplementations]),
+  )
   return app
 }
 
@@ -63,11 +75,15 @@ const app = createApp()
 export default {
   fetch: app.fetch,
   /**
-   * Skeleton consumer for mpesa-inbox. B1.13 replaces it with the ingestion
-   * transaction and the 1, 2, 5, 10, 30 minute then hourly retry schedule.
-   * Do not ack here: acknowledging would drop a payment. Do not touch Postgres.
+   * Queue entry: mpesa-inbox stays a B1.13 skeleton (retry, no ack).
+   * mpesa-inbox-dlq is handled here (B1.14 / INV-03): write R2, never Postgres.
    */
-  async queue(batch: MessageBatch): Promise<void> {
+  async queue(batch: MessageBatch, env: Env): Promise<void> {
+    if (isMpesaInboxDlq(batch.queue)) {
+      await handleMpesaInboxDlq(batch as MessageBatch<MpesaInboxMessage>, env)
+      return
+    }
+
     for (const message of batch.messages) {
       message.retry({ delaySeconds: 60 })
     }
