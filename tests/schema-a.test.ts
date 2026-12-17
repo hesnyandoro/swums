@@ -39,6 +39,7 @@ const APP_RW_PRIVILEGES: Record<string, string> = {
   heartbeat: 'INSERT,SELECT,UPDATE',
   invoice_lines: 'INSERT,SELECT,UPDATE',
   invoices: 'INSERT,SELECT,UPDATE',
+  late_fee_job_runs: 'INSERT,SELECT,UPDATE',
   late_fees: 'INSERT,SELECT,UPDATE',
   ledger_entries: 'INSERT,SELECT',
   meter_assignments: 'INSERT,SELECT,UPDATE',

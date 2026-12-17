@@ -39,7 +39,15 @@ export type AtDlrFailureAlert = {
   phoneRedacted?: string | null
 }
 
-export type AlertEvent = AtSendStatusAlert | AtDlrFailureAlert
+/** Spec §5.1 / INV-12: late-fee job still blocked on the block-alert day (20th at launch). */
+export type LateFeeBlockAlert = {
+  kind: 'late_fee_block'
+  asOfDate: string
+  blockAlertDay: number
+  gates: readonly string[]
+}
+
+export type AlertEvent = AtSendStatusAlert | AtDlrFailureAlert | LateFeeBlockAlert
 
 export interface AlertDispatcher {
   dispatch(event: AlertEvent): void | Promise<void>
