@@ -2,6 +2,7 @@
 
 import type { MpesaInboxMessage } from './modules/payments/inbox'
 import type { SmsOutboxMessage } from './modules/notifications/queue'
+import type { PdfOutboxMessage } from './modules/billing/pdf-queue'
 
 /**
  * Bindings and non-secret vars. The names are the same in every environment.
@@ -23,6 +24,8 @@ export interface Env {
   MPESA_INBOX: Queue<MpesaInboxMessage>
   /** B2.02 SMS send consumer wake-ups (Notification row is the source of truth). */
   SMS_OUTBOX: Queue<SmsOutboxMessage>
+  /** B2.08 invoice PDF consumer wake-ups (invoice pdf_* columns are the source of truth). */
+  PDF_OUTBOX: Queue<PdfOutboxMessage>
   /** "local", "test", or "production". */
   ENVIRONMENT: string
   /** "true" or "false". Phase 1 keeps this "false" in every environment. */
@@ -92,6 +95,17 @@ export interface Env {
   AFRICAS_TALKING_API_KEY?: string
   AFRICAS_TALKING_USERNAME?: string
   AFRICAS_TALKING_FROM?: string
+  /**
+   * HMAC secret for signed bill links (B2.08 / §9.1). Worker secret via
+   * `wrangler secret put` — never commit a real value.
+   */
+  INVOICE_LINK_SECRET?: string
+  /** Absolute public origin for signed URLs in SMS (no trailing slash). */
+  PUBLIC_BASE_URL?: string
+  /** Optional TTL override in seconds (default 30 days). */
+  INVOICE_LINK_TTL_SECONDS?: string
+  /** M-Pesa Paybill shown on PDF / signed-link page (falls back to DARAJA_SHORTCODE). */
+  MPESA_PAYBILL?: string
   /**
    * §12 operational alert channels (B2.10). Optional Worker secrets / vars.
    * Alert dispatch must not depend on Postgres.
