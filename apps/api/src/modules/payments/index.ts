@@ -50,6 +50,16 @@ export {
   type IngestOutcome,
 } from './ingest'
 export {
+  createCreditNote,
+  createDebitNote,
+  createPaymentCorrection,
+  waiveLateFee,
+  type LateFeeDto,
+  type NoteDto,
+  type NoteKind,
+  type PaymentCorrectionDto,
+} from './corrections'
+export {
   assignUnmatchedPayment,
   createManualPayment,
   dismissUnmatchedPayment,
