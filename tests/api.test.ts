@@ -34,9 +34,12 @@ describe('api skeleton', () => {
     expect(read.status).toBe(200)
   })
 
-  it('does not acknowledge queue messages or call waitUntil', () => {
+  it('dispatches mpesa-inbox by queue name and never uses waitUntil', () => {
     const source = readFileSync(new URL('../apps/api/src/index.ts', import.meta.url), 'utf8')
+    expect(source).toContain('isMpesaInbox')
+    expect(source).toContain('handleMpesaInbox')
     expect(source).toContain('message.retry(')
+    // Ack lives in inbox-consumer.ts after a successful commit, not in the dispatcher.
     expect(source).not.toContain('.ack(')
     expect(source).not.toContain('waitUntil')
     expect(worker.queue).toBeTypeOf('function')

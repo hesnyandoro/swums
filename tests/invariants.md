@@ -2,13 +2,15 @@
 
 Traceability catalog for the consolidated build plan, Section 6. CI checks that `INV-01` through `INV-21` each have a row, that every `implemented` row has a tagged test, and that every `INV-xx` tag in tests is a row in this file.
 
-`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off). B1.04 extends that guard so test and production do not share Hyperdrive configs, R2 buckets, or queues, and so the production as-of clock stays off. The retry delay sequence and the DLQ consumer remain B1.13 and B1.14.
+`INV-03` is implemented for the CI config guard (max retries, dead-letter queue, 14-day retention, production `workers.dev` and preview URLs off). B1.04 extends that guard so test and production do not share Hyperdrive configs, R2 buckets, or queues, and so the production as-of clock stays off. B1.13 adds the inbox retry delay sequence (`message.retry({ delaySeconds })` with 1, 2, 5, 10, 30 minutes then hourly) in `apps/api/src/modules/payments/retry.ts` and `inbox-consumer.ts`, tagged in `tests/ingestion-inv01-inv03.test.ts`. The R2 DLQ consumer remains B1.14.
 
 `INV-09` is implemented by B1.06 in `apps/api/src/modules/billing/` and tagged in `tests/billing-tariff.test.ts`: the §7.1 golden water-charge table, §11 (1) and (2) rounding (720.135 → 720; 787.5 → 788), and the catch-up amounts 6,740, 4,748, 4,970, 10,110 and 1,200 priced from their slice day counts.
 
 `INV-10` is implemented by B1.07 in `apps/api/src/modules/billing/catchup.ts` and tagged in `tests/billing-catchup.test.ts`: `round_date` (the 25th for readings on the 22nd–28th, otherwise the admin-assigned 25th), 25th-to-25th slicing with the first period starting at T, day counts (including short and leap February), and golden catch-up cases 1–5 from reading dates to billed totals (6,740 not 7,170; 4,748 not 5,042; 4,970; 10,110; 1,200).
 
 `INV-02` is implemented by B1.12 in `apps/api/src/modules/payments/` and tagged in `tests/callbacks-inv02.test.ts`: constant-time path-token checks, raw body to R2 then `mpesa-inbox` (both awaited; R2 failure skips enqueue), queue payload references the R2 key, Daraja success with a throwing Hyperdrive binding and no Postgres on the request path, and no `ctx.waitUntil`.
+
+`INV-01` is implemented by B1.13 in `apps/api/src/modules/payments/inbox-consumer.ts` and `ingest.ts`, tagged in `tests/ingestion-inv01-inv03.test.ts`: one transaction locks the account, inserts Payment `ON CONFLICT (transaction_ref) DO NOTHING`, posts the PAYMENT ledger entry, runs FIFO allocation, and inserts a RECEIPT notification unique per payment; duplicates and concurrent identical TransIDs create one payment and one ledger entry; a crash mid-transaction rolls back and a retry completes cleanly; unmatched BillRef and Till stay `UNMATCHED` with no ledger; STK amount/phone mismatches stay `UNMATCHED` with `INTENT_MISMATCH`; receipt SMS enqueue runs only after commit.
 
 `INV-05` and `INV-06` are implemented by B1.08 in `db/migrations/` (Schema B) and tagged in `tests/schema-b.test.ts`: `app_rw` has INSERT/SELECT only on ledger, allocations and payment corrections; append-only triggers block UPDATE/DELETE; posted invoices and lines are immutable by trigger; `InvoiceLine.amount_kes` is `NUMERIC(14,3)` so §11 water/rounding lines store exactly; ADJUSTMENT, DEPOSIT_OFFSET and REFUND ledger inserts fail; deposit stays 0.
 
@@ -22,9 +24,9 @@ Every other invariant is pending its owning item.
 
 | ID | Status | Owning item | Invariant |
 | --- | --- | --- | --- |
-| INV-01 | pending | B1.13 | Atomic ingestion: one transaction locks the account, inserts Payment, posts the ledger entry, allocates, and writes the receipt row; SMS is enqueued only after commit. |
+| INV-01 | implemented | B1.13 | Atomic ingestion: one transaction locks the account, inserts Payment, posts the ledger entry, allocates, and writes the receipt row; SMS is enqueued only after commit. |
 | INV-02 | implemented | B1.12 | Queue first: raw body to R2, then to mpesa-inbox, both awaited, before Daraja gets success. No Postgres on the request path. Never ctx.waitUntil. |
-| INV-03 | implemented | B1.01, B1.04 | Queue retries and DLQ: max_retries 100, 14-day retention, DLQ mpesa-inbox-dlq. The CI guard covers the config and environment separation; the delay sequence and the R2 DLQ consumer land in B1.13 and B1.14. |
+| INV-03 | implemented | B1.01, B1.04, B1.13 | Queue retries and DLQ: max_retries 100, 14-day retention, DLQ mpesa-inbox-dlq. CI guard covers config and environment separation; B1.13 inbox consumer uses the 1/2/5/10/30 min then hourly delay sequence. The R2 DLQ consumer remains B1.14. |
 | INV-04 | pending | B1.14 | Dead-letter handled state lives in R2 under dead-letter-handled/. The object is never rewritten. Cleanup removes only handled objects after about 12 months. |
 | INV-05 | implemented | B1.08 | Append-only ledger, allocations, and posted invoices. app_rw has INSERT and SELECT only on the protected tables. |
 | INV-06 | implemented | B1.08 | ADJUSTMENT, DEPOSIT_OFFSET, and REFUND are rejected at launch. No deposit. |

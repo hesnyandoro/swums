@@ -13,7 +13,12 @@ import {
 } from './auth'
 import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
-import { callbackImplementations } from './modules/payments'
+import {
+  callbackImplementations,
+  handleMpesaInbox,
+  isMpesaInbox,
+  type MpesaInboxMessage,
+} from './modules/payments'
 import { meImplementations } from './routes/me'
 
 export type { Env }
@@ -63,11 +68,17 @@ const app = createApp()
 export default {
   fetch: app.fetch,
   /**
-   * Skeleton consumer for mpesa-inbox. B1.13 replaces it with the ingestion
-   * transaction and the 1, 2, 5, 10, 30 minute then hourly retry schedule.
-   * Do not ack here: acknowledging would drop a payment. Do not touch Postgres.
+   * Queue dispatch by name (B1.13 inbox; B1.14 DLQ stays on its own branch).
+   * mpesa-inbox(-local|-test)?: atomic ingest + INV-03 retry delays.
+   * Unknown queues keep the safe skeleton (retry, never ack-drop).
    */
-  async queue(batch: MessageBatch): Promise<void> {
+  async queue(batch: MessageBatch, env: Env): Promise<void> {
+    if (isMpesaInbox(batch.queue)) {
+      await handleMpesaInbox(batch as MessageBatch<MpesaInboxMessage>, env)
+      return
+    }
+
+    // B1.14 routes mpesa-inbox-dlq here once merged; until then, do not ack.
     for (const message of batch.messages) {
       message.retry({ delaySeconds: 60 })
     }
