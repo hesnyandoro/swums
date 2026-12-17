@@ -34,6 +34,7 @@ import { adminCorrectionImplementations } from './routes/admin-corrections'
 import { adminPaymentImplementations } from './routes/admin-payments'
 import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
+import { readingsImplementations } from './routes/readings'
 import { stkPushImplementations } from './routes/stk-push'
 
 export type { Env }
@@ -42,6 +43,7 @@ export {
   deadLetterImplementations,
   adminPaymentImplementations,
   adminCorrectionImplementations,
+  readingsImplementations,
   stkPushImplementations,
 }
 export * from './auth'
@@ -100,6 +102,9 @@ export function createApp(options: CreateAppOptions = {}) {
         await next()
       }),
     )
+    // B2.01: clerk/admin reading review and entry.
+    app.use('/admin/readings', requirePermission('readings:review'))
+    app.use('/admin/readings/*', requirePermission('readings:review'))
     app.use('/read/api/*', staffAuth)
     app.use('/read/api/*', requirePermission('reader:sync'))
     app.use('/portal/*', portalAuth)
@@ -114,6 +119,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...adminPaymentImplementations,
       ...adminCorrectionImplementations,
       ...stkPushImplementations,
+      ...readingsImplementations,
       // B2.05: Supabase Auth hooks (Send SMS, Before User Created, Custom Access Token).
       ...authHookImplementations,
     ]),
