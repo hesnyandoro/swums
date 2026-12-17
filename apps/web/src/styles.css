@@ -1,25 +1,82 @@
 @import "tailwindcss";
 @import "./tokens.css";
 
+/* Light theme only. `dark:` utilities do not follow the OS color scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
-  --color-text: var(--text);
-  --color-muted: var(--muted);
-  --color-border: var(--border);
-  --color-primary: var(--primary);
-  --color-field-primary: var(--field-mode-primary);
-  --color-surface: var(--surface);
+  --color-text: var(--color-text);
+  --color-muted: var(--color-muted);
+  --color-border: var(--color-border);
+  --color-primary: var(--color-primary);
+  --color-primary-field: var(--color-primary-field);
+  --color-surface: var(--color-surface);
+  --color-surface-alt: var(--color-surface-alt);
+  --color-divider: var(--color-divider);
+
+  --color-paid-fg: var(--status-paid-fg);
+  --color-paid-bg: var(--status-paid-bg);
+  --color-overdue-fg: var(--status-overdue-fg);
+  --color-overdue-bg: var(--status-overdue-bg);
+  --color-pending-fg: var(--status-pending-fg);
+  --color-pending-bg: var(--status-pending-bg);
+  --color-failed-fg: var(--status-failed-fg);
+  --color-failed-bg: var(--status-failed-bg);
+  --color-partial-fg: var(--status-partial-fg);
+  --color-partial-bg: var(--status-partial-bg);
+  --color-neutral-fg: var(--status-neutral-fg);
+  --color-neutral-bg: var(--status-neutral-bg);
+
   --font-sans: var(--font-sans);
+
+  --text-base: var(--type-body-size);
+  --text-base--line-height: var(--type-body-line);
+  --text-reader: var(--type-body-reader-size);
+  --text-reader--line-height: var(--type-body-reader-line);
+  --text-reading-digits: var(--type-reading-digits-size);
+  --text-reading-digits--line-height: var(--type-reading-digits-line);
+  --text-title: var(--type-title-size);
+  --text-title--line-height: var(--type-title-line);
+  --text-display: var(--type-display-size);
+  --text-display--line-height: var(--type-display-line);
+
+  --spacing: var(--space-4);
+  --spacing-tap: var(--tap-target);
+
+  --radius-sm: var(--radius-4);
+  --radius-md: var(--radius-8);
+  --radius-lg: var(--radius-12);
+
+  --shadow-flat: var(--elevation-flat);
+  --shadow-dialog: var(--elevation-dialog);
+}
+
+:root {
+  color-scheme: light;
 }
 
 body {
   margin: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
   font-family: var(--font-sans);
-  font-size: var(--font-size-base);
-  color: var(--text);
-  background: var(--surface);
-  font-variant-numeric: tabular-nums;
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-line);
+  font-variant-numeric: var(--font-variant-numeric);
 }
 
 body.reader {
-  font-size: var(--font-size-reader);
+  font-size: var(--type-body-reader-size);
+  font-weight: var(--type-body-reader-weight);
+  line-height: var(--type-body-reader-line);
+}
+
+/* Reading input digits: 32px within the 28px–32px field range, tabular. */
+.reading-digits {
+  font-size: var(--type-reading-digits-size);
+  font-weight: var(--type-reading-digits-weight);
+  line-height: var(--type-reading-digits-line);
+  font-variant-numeric: var(--font-variant-numeric);
+  min-height: var(--tap-target);
 }

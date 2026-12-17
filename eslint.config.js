@@ -6,6 +6,7 @@ export default tseslint.config(
     ignores: [
       '**/dist/**',
       '**/node_modules/**',
+      'apps/web/public/mockServiceWorker.js',
       '**/coverage/**',
       '**/.wrangler/**',
       'pnpm-lock.yaml',

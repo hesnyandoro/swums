@@ -10,11 +10,11 @@ Syokimau water utility management: billing, M-Pesa payments, meter readings, and
 | --- | --- | --- |
 | `packages/api-contract` | `@swums/api-contract` | Zod OpenAPI health route, shared types, typed Hono client, committed `openapi.json` |
 | `apps/api` | `@swums/api` | Cloudflare Worker + Hono skeleton (`wrangler.toml`, queue policy) |
-| `apps/web` | `@swums/web` | React + Vite + Tailwind. Three entries: `/` portal, `/admin` staff, `/read` reader |
+| `apps/web` | `@swums/web` | React + Vite + Tailwind. Three entries: `/` portal (online only), `/admin` staff, `/read` reader |
 | `db/` | | Forward-only SQL: bootstrap, migrations, grants, and a Supabase-only set. Runner: `pnpm db:migrate` |
 | `tests/invariants.md` | | `INV-01`..`INV-21` traceability catalog |
 
-The reader entry is the only one that registers a Workbox service worker, and only with scope `/read/`.
+The reader entry is the only one that registers a Workbox service worker, and only with scope `/read/`. Design tokens live in `apps/web/src/tokens.css`; Tailwind's theme references those variables. Local API mocks (contract MSW handlers): `VITE_API_MOCKS=true pnpm --filter @swums/web dev`.
 
 ## Prerequisites
 

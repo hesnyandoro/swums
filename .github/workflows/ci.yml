@@ -80,5 +80,8 @@ jobs:
       - name: Web build
         run: pnpm --filter @swums/web build
 
+      - name: Web route split
+        run: pnpm check:web
+
       - name: Branch name
         run: pnpm check:branch

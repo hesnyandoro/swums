@@ -1,4 +1,3 @@
-import { execSync } from 'node:child_process'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -26,76 +25,65 @@ describe('web entries', () => {
     expect(read(`${webRoot}/read/index.html`)).toContain('class="reader"')
 
     const register = read(`${webRoot}/src/read/register-service-worker.ts`)
-    expect(register).toContain("serviceWorker.register('/sw.js', { scope: '/read/' })")
+    expect(register).toContain("export const READER_SERVICE_WORKER_SCOPE = '/read/'")
+    expect(register).toContain("export const READER_SERVICE_WORKER_URL = '/sw.js'")
+    expect(register).toContain('serviceWorker')
+    expect(register).toContain('READER_SERVICE_WORKER_SCOPE')
+
+    const readMain = read(`${webRoot}/src/read/main.tsx`)
+    expect(readMain).toContain('registerReaderServiceWorker')
+    expect(read(`${webRoot}/src/portal/main.tsx`)).not.toContain('register-service-worker')
+    expect(read(`${webRoot}/src/admin/main.tsx`)).not.toContain('register-service-worker')
 
     for (const file of walk(`${webRoot}/src`)) {
       if (file.endsWith('register-service-worker.ts')) continue
+      if (file.endsWith('mocks/browser.ts')) continue
       expect(read(file), relative(webRoot, file)).not.toContain('serviceWorker')
     }
   })
 
-  it('keeps raw design values in tokens.css', () => {
+  it('keeps raw design values in tokens.css and points Tailwind at those variables', () => {
     const tokens = read(`${webRoot}/src/tokens.css`)
     for (const token of [
-      '--text: #14202b',
-      '--muted: #4a5866',
-      '--border: #6b7785',
-      '--primary: #0b5fa5',
-      '--field-mode-primary: #08467d',
-      '--status-paid: #146c2e',
-      '--status-overdue: #b3261e',
-      '--font-size-base: 16px',
-      '--font-size-reader: 18px',
+      '--color-text: #14202b',
+      '--color-muted: #4a5866',
+      '--color-border: #6b7785',
+      '--color-primary: #0b5fa5',
+      '--color-primary-field: #08467d',
+      '--status-paid-fg: #146c2e',
+      '--status-paid-bg: #e6f4ea',
+      '--status-overdue-fg: #b3261e',
+      '--status-overdue-bg: #fdecea',
+      '--status-pending-fg: #7a4300',
+      '--status-pending-bg: #fff1cc',
+      '--status-failed-fg: #7a1230',
+      '--status-failed-bg: #f9e3ea',
+      '--status-partial-fg: #0b4f8a',
+      '--status-partial-bg: #e3eef9',
+      '--type-body-size: 16px',
+      '--type-body-reader-size: 18px',
+      '--type-reading-digits-min: 28px',
+      '--type-reading-digits-size: 32px',
+      '--font-variant-numeric: tabular-nums',
+      '--space-4: 4px',
+      '--radius-4: 4px',
+      '--radius-8: 8px',
+      '--radius-12: 12px',
       '--tap-target: 48px',
+      '--elevation-flat: none',
+      '--elevation-dialog: 0 4px 12px rgb(0 0 0 / 0.16)',
     ]) {
       expect(tokens).toContain(token)
     }
+    expect(tokens).not.toContain('@font-face')
 
     const styles = read(`${webRoot}/src/styles.css`)
     expect(styles).not.toMatch(/#[0-9a-fA-F]{3,8}/)
-    expect(styles).toContain('var(--primary)')
-  })
-
-  it('builds the three pages and keeps the service worker out of portal and staff bundles', () => {
-    execSync('pnpm exec vite build', {
-      cwd: webRoot,
-      stdio: 'pipe',
-      env: { ...process.env, NODE_ENV: 'production' },
-    })
-    const dist = `${webRoot}/dist`
-    const portal = read(`${dist}/index.html`)
-    const admin = read(`${dist}/admin/index.html`)
-    const reader = read(`${dist}/read/index.html`)
-    expect(portal).toContain('SWUMS')
-    expect(admin).toContain('SWUMS staff')
-    expect(reader).toContain('SWUMS reader')
-    const serviceWorker = read(`${dist}/sw.js`)
-    expect(serviceWorker).toContain('read/index.html')
-    expect(serviceWorker).not.toContain('assets/portal-')
-    expect(serviceWorker).not.toContain('assets/admin-')
-    expect(serviceWorker).not.toContain('admin/index.html')
-    expect(serviceWorker).not.toContain('url:"index.html"')
-
-    const css = walk(dist)
-      .filter((file) => file.endsWith('.css'))
-      .map((file) => read(file))
-      .join('\n')
-    expect(css.toLowerCase()).toContain('#0b5fa5')
-
-    for (const html of [portal, admin]) {
-      for (const script of scriptSources(html)) {
-        expect(read(join(dist, script))).not.toContain('serviceWorker')
-      }
-    }
-
-    const readerScripts = scriptSources(reader).map((script) => read(join(dist, script)))
-    expect(readerScripts.some((source) => source.includes('serviceWorker.register'))).toBe(true)
+    expect(styles).toContain('var(--color-primary)')
+    expect(styles).toContain('var(--status-paid-fg)')
+    expect(styles).toContain('var(--type-reading-digits-size)')
+    expect(styles).toContain('var(--tap-target)')
+    expect(styles).toContain('var(--font-variant-numeric)')
+    expect(styles).not.toContain('@font-face')
   })
 })
-
-function scriptSources(html: string): string[] {
-  return [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)]
-    .map((match) => match[1] ?? '')
-    .filter((src) => src.startsWith('/') || src.startsWith('assets/'))
-    .map((src) => src.replace(/^\//, ''))
-}

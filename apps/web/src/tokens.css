@@ -1,44 +1,87 @@
 /*
- * Designer tokens (build plan §9.2). Raw values live only in this file.
- * Tailwind's theme reads these custom properties; it does not restate the hex.
- * A token change names the Figma variable and lands on its own branch.
+ * SWUMS design tokens. Raw values live only in this file.
+ * Names are the Figma variable code syntax from "01 Design System",
+ * frame "Tokens & Foundations" (file htIucJRaoOQ5p2Ro2coBcc, node 3:190).
+ * Light theme only in the field. No web fonts: Figma's Roboto / Roboto Mono
+ * are the Android system fonts; on the web the stack below is used instead.
+ * Tailwind's theme in styles.css references these variables and does not
+ * restate the values.
  */
 :root {
-  --text: #14202b;
-  --muted: #4a5866;
-  --border: #6b7785;
-  --primary: #0b5fa5;
-  --field-mode-primary: #08467d;
-  --surface: #ffffff;
+  --color-text: #14202b;
+  --color-muted: #4a5866;
+  --color-border: #6b7785;
+  --color-primary: #0b5fa5;
+  /* Field-mode primary (reader, sunlight). Figma: color/primary-field. */
+  --color-primary-field: #08467d;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f3f5f7;
+  --color-divider: #d5dbe1;
 
-  --status-paid: #146c2e;
-  --status-paid-tint: #e6f4ea;
-  --status-overdue: #b3261e;
-  --status-overdue-tint: #fdecea;
-  --status-pending: #7a4300;
-  --status-pending-tint: #fff1cc;
-  --status-failed: #7a1230;
-  --status-failed-tint: #f9e3ea;
-  --status-partial: #0b4f8a;
-  --status-partial-tint: #e3eef9;
+  --status-paid-fg: #146c2e;
+  --status-paid-bg: #e6f4ea;
+  --status-overdue-fg: #b3261e;
+  --status-overdue-bg: #fdecea;
+  --status-pending-fg: #7a4300;
+  --status-pending-bg: #fff1cc;
+  --status-failed-fg: #7a1230;
+  --status-failed-bg: #f9e3ea;
+  --status-partial-fg: #0b4f8a;
+  --status-partial-bg: #e3eef9;
+  --status-neutral-fg: #3a4550;
+  --status-neutral-bg: #eef1f4;
 
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-size-base: 16px;
-  --font-size-reader: 18px;
+  --font-variant-numeric: tabular-nums;
 
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-12: 48px;
+  /* type/body 16/24 */
+  --type-body-size: 16px;
+  --type-body-line: 24px;
+  --type-body-weight: 400;
+  /* type/body-strong 16/24 */
+  --type-body-strong-weight: 500;
+  /* type/body-reader 18/26 */
+  --type-body-reader-size: 18px;
+  --type-body-reader-line: 26px;
+  --type-body-reader-weight: 400;
+  /* type/title 20/28 */
+  --type-title-size: 20px;
+  --type-title-line: 28px;
+  --type-title-weight: 500;
+  /* type/display 28/36 — lower end of the reading-digit range */
+  --type-display-size: 28px;
+  --type-display-line: 36px;
+  --type-display-weight: 700;
+  /* type/reading-digits 32/40 tabular. Field range is 28px–32px. */
+  --type-reading-digits-min: 28px;
+  --type-reading-digits-size: 32px;
+  --type-reading-digits-line: 40px;
+  --type-reading-digits-weight: 700;
+  /* type/label 14/20, type/caption 13/18 */
+  --type-label-size: 14px;
+  --type-label-line: 20px;
+  --type-label-weight: 500;
+  --type-caption-size: 13px;
+  --type-caption-line: 18px;
+  --type-caption-weight: 400;
+
+  /* space/4 scale */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  /* WCAG 2.2 tap target. Same length as space/48. */
   --tap-target: 48px;
 
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* radius/4, radius/8, radius/12 */
+  --radius-4: 4px;
+  --radius-8: 8px;
+  --radius-12: 12px;
 
-  --elevation-1: 0 1px 2px rgb(20 32 43 / 0.08);
-  --elevation-2: 0 8px 24px rgb(20 32 43 / 0.12);
+  /* Two elevations plus borders. Flat is the border alone; dialog is border + this shadow. */
+  --elevation-flat: none;
+  --elevation-dialog: 0 4px 12px rgb(0 0 0 / 0.16);
 }
