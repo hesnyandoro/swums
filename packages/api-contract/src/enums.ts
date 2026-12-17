@@ -171,6 +171,7 @@ export type OutboxState = z.infer<typeof OutboxStateSchema>
 export type PaymentStatus = z.infer<typeof PaymentStatusSchema>
 export type PaymentMethod = z.infer<typeof PaymentMethodSchema>
 export type PaymentIntentStatus = z.infer<typeof PaymentIntentStatusSchema>
+export type PaymentIntentDisplay = z.infer<typeof PaymentIntentDisplaySchema>
 export type LedgerEntryType = z.infer<typeof LedgerEntryTypeSchema>
 export type BillingRunStatus = z.infer<typeof BillingRunStatusSchema>
 export type InvoicePaymentStatus = z.infer<typeof InvoicePaymentStatusSchema>

@@ -287,15 +287,26 @@ async function insertReceiptNotification(
   return row.id
 }
 
+/** Daraja 1032 = Request cancelled by user → CANCELLED; other non-zero → FAILED. */
+export function stkIntentStatusFromResultCode(
+  resultCode: number,
+): 'SUCCESS' | 'FAILED' | 'CANCELLED' {
+  if (resultCode === 0) return 'SUCCESS'
+  if (resultCode === 1032) return 'CANCELLED'
+  return 'FAILED'
+}
+
 async function updateStkIntent(
   client: SqlClient,
   intent: IntentRow,
   update: {
-    status: 'SUCCESS' | 'FAILED'
+    status: 'SUCCESS' | 'FAILED' | 'CANCELLED'
     resultCode: string
     paymentId: string | null
   },
 ): Promise<void> {
+  // Late callbacks after EXPIRED (or Query SUCCESS without receipt) still link
+  // payment_id and move to SUCCESS so money is never lost (B1.16 / §5.3).
   await client.query(
     `UPDATE payment_intents
         SET status = $2,
@@ -319,10 +330,10 @@ export async function ingestParsedPayment(
   const resolved = await resolveMatch(client, parsed)
 
   if (resolved.match.kind === 'stk_intent_only') {
-    if (resolved.intent) {
+    if (resolved.intent && parsed.kind === 'daraja_stk') {
       await updateStkIntent(client, resolved.intent, {
-        status: resolved.match.failed ? 'FAILED' : 'SUCCESS',
-        resultCode: String(parsed.kind === 'daraja_stk' ? parsed.resultCode : 0),
+        status: stkIntentStatusFromResultCode(parsed.resultCode),
+        resultCode: String(parsed.resultCode),
         paymentId: null,
       })
     }

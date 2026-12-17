@@ -1,5 +1,11 @@
 import { createRoute, z } from '@hono/zod-openapi'
-import { AccountNumberSchema, PageQuerySchema, PhoneSchema, UuidSchema, pageOf } from '../common'
+import {
+  AccountNumberSchema,
+  KenyaMsisdnInputSchema,
+  PageQuerySchema,
+  UuidSchema,
+  pageOf,
+} from '../common'
 import {
   accountExample,
   customerExample,
@@ -228,7 +234,7 @@ export const createStkPushRoute = createRoute({
   path: '/portal/accounts/{accountId}/stk-push',
   operationId: 'createStkPush',
   summary:
-    'Start an M-Pesa STK Push. The intent is created before Daraja is called; poll the intent, never decide success on the client (spec §5.3). Custom amount and other phone are pending decision D6.',
+    'Start an M-Pesa STK Push. Intent is created before Daraja; poll the intent (spec §5.3). D6: custom/partial amounts and any valid Kenyan phone are allowed; callback mismatches against the intent stay INTENT_MISMATCH.',
   tags,
   'x-swums-owner': 'B1.16',
   security: security.customer,
@@ -237,11 +243,20 @@ export const createStkPushRoute = createRoute({
     body: jsonBody(
       z
         .object({
-          amount_kes: WholeShillingsSchema,
-          phone: PhoneSchema.optional().openapi({ description: 'Defaults to the verified sign-in phone.' }),
+          amount_kes: WholeShillingsSchema.openapi({
+            description: 'Whole shillings to charge. D6: may be a custom or partial amount (must be > 0).',
+          }),
+          phone: KenyaMsisdnInputSchema.optional().openapi({
+            description:
+              'Phone that receives the PIN prompt (D6: any valid Kenyan MSISDN). Defaults to the verified sign-in phone.',
+          }),
+        })
+        .refine((body) => body.amount_kes !== '0', {
+          message: 'amount_kes must be greater than 0',
+          path: ['amount_kes'],
         })
         .openapi('StkPushBody'),
-      { amount_kes: '3370' },
+      { amount_kes: '500', phone: '0712345678' },
     ),
   },
   responses: responses(

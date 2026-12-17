@@ -22,6 +22,7 @@ import { callbackImplementations } from '../apps/api/src/modules/payments'
 import { adminPaymentImplementations } from '../apps/api/src/routes/admin-payments'
 import { deadLetterImplementations } from '../apps/api/src/routes/dead-letters'
 import { meImplementations } from '../apps/api/src/routes/me'
+import { stkPushImplementations } from '../apps/api/src/routes/stk-push'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -31,6 +32,7 @@ const landedImplementations = [
   ...callbackImplementations,
   ...deadLetterImplementations,
   ...adminPaymentImplementations,
+  ...stkPushImplementations,
 ]
 
 describe('health and OpenAPI', () => {
@@ -80,6 +82,8 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('assignPayment')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('dismissPayment')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('createManualPayment')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createStkPush')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getPortalPaymentIntent')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
@@ -114,7 +118,6 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /portal/accounts/{accountId}/invoices/{invoiceId}/pdf (B3.01)",
         "GET /portal/accounts/{accountId}/payments (B3.01)",
         "GET /portal/me (B3.01)",
-        "GET /portal/payment-intents/{intentId} (B1.16)",
         "GET /read/api/readings (B2.01)",
         "GET /read/api/route (B2.01)",
         "GET /s/{token} (B2.08)",
@@ -147,7 +150,6 @@ describe('501 stubs for unimplemented routes', () => {
         "POST /cb/dlr/{token} (B2.03)",
         "POST /hooks/before-user-created (B2.05)",
         "POST /hooks/send-sms (B2.05)",
-        "POST /portal/accounts/{accountId}/stk-push (B1.16)",
         "POST /portal/link (B3.01)",
         "POST /read/api/readings (B2.01)",
         "POST /read/api/readings/{readingId}/photo-upload (B2.01)",
