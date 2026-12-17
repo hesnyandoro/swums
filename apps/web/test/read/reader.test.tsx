@@ -104,7 +104,7 @@ describe('reader capture', () => {
     expect(saved?.capturedAtDevice).toBe(NOW)
 
     expect(await screen.findByText('1 unsent reading')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Outbox' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Outbox' }))
     expect(await screen.findByRole('heading', { name: 'Outbox' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: /H12/ }))
     expect(await screen.findByRole('link', { name: 'Edit' })).toBeInTheDocument()
