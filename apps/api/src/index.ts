@@ -13,6 +13,7 @@ import {
 } from './auth'
 import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
+import { callbackImplementations } from './modules/payments'
 import { meImplementations } from './routes/me'
 
 export type { Env }
@@ -53,7 +54,7 @@ export function createApp(options: CreateAppOptions = {}) {
     app.use('/portal/*', portalAuth)
   }
 
-  app.route('/', createContractApp(meImplementations))
+  app.route('/', createContractApp([...meImplementations, ...callbackImplementations]))
   return app
 }
 

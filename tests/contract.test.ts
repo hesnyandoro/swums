@@ -18,10 +18,13 @@ import {
   renderOpenApiDocument,
   serverOnlyRoutes,
 } from '@swums/api-contract'
+import { callbackImplementations } from '../apps/api/src/modules/payments'
 import { meImplementations } from '../apps/api/src/routes/me'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+
+const landedImplementations = [...meImplementations, ...callbackImplementations]
 
 describe('health and OpenAPI', () => {
   it('serves health through the typed client', async () => {
@@ -54,13 +57,15 @@ describe('health and OpenAPI', () => {
 
 describe('501 stubs for unimplemented routes', () => {
   it('lists every contract route that is not yet implemented', () => {
-    const unimplemented = listUnimplementedRoutes(meImplementations)
+    const unimplemented = listUnimplementedRoutes(landedImplementations)
     expect(unimplemented.length).toBeGreaterThan(0)
     expect(unimplemented.every((route) => route.operationId && route.owner && route.path)).toBe(true)
-    // Health and B1.10 me routes are implemented; they must not appear as unimplemented.
+    // Health, B1.10 me routes, and B1.12 Daraja callbacks are implemented.
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getHealth')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getAdminMe')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getReaderMe')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('postDarajaC2b')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('postDarajaStk')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
@@ -132,8 +137,6 @@ describe('501 stubs for unimplemented routes', () => {
         "POST /admin/readings/{id}/review (B2.01)",
         "POST /admin/statements/import (B2.04)",
         "POST /admin/tariffs/{id}/publish (B3.03)",
-        "POST /cb/daraja/c2b/{token} (B1.12)",
-        "POST /cb/daraja/stk/{token} (B1.12)",
         "POST /cb/dlr/{token} (B2.03)",
         "POST /hooks/before-user-created (B2.05)",
         "POST /hooks/send-sms (B2.05)",
