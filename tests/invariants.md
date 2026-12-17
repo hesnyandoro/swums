@@ -24,6 +24,8 @@ Traceability catalog for the consolidated build plan, Section 6. CI checks that 
 
 `INV-17` is implemented by B1.10 in `apps/api/src/auth/middleware.ts` and `ownership.ts`, tagged in `tests/auth-principal.test.ts`: staff routes accept only the Access token, `/portal/*` accepts only the Supabase token, and object-level ownership returns 404/403 for another customer's resource.
 
+`INV-19` is implemented by B2.01 in `apps/api/src/modules/readings/` and tagged in `tests/readings-inv19.test.ts`: `Idempotency-Key` / `client_reading_id` upserts return the stored record without duplicates; a second distinct key for the same meter and round is `PENDING` with `DUPLICATE`; approving supersedes peers and reread sets `REREAD_REQUESTED`; a billing run past `DRAFT` returns `PERIOD_LOCKED`; the server recomputes consumption with rollover `(10^dial_digits − previous) + current`, negative, and high-consumption flags; dial values keep up to 3 decimals (`NUMERIC(12,3)`, D5); photo upload uses an injectable R2 presign stub.
+
 Every other invariant is pending its owning item.
 
 | ID | Status | Owning item | Invariant |
@@ -46,6 +48,6 @@ Every other invariant is pending its owning item.
 | INV-16 | implemented | B1.10 | Pure iat check: reject only when iat is below floor(linked_at) minus 2 seconds. Link/unlink and client signOut order remain B3.01 / F3.4. |
 | INV-17 | implemented | B1.10 | Staff routes accept only the Access token. /portal/* accepts only the Supabase token. Object-level checks on every portal call. |
 | INV-18 | pending | B2.06 | One non-cancelled billing run per period. Posting is one transaction per account and is blocked without a fresh dump. |
-| INV-19 | pending | B2.01 | Reading ingestion upserts on Idempotency-Key. A second reading is DUPLICATE. A locked period returns PERIOD_LOCKED. The server recomputes consumption. |
+| INV-19 | implemented | B2.01 | Reading ingestion upserts on Idempotency-Key. A second reading is DUPLICATE. A locked period returns PERIOD_LOCKED. The server recomputes consumption. |
 | INV-20 | pending | B2.09 | The disconnection list is a query: a late invoice still unpaid, with notice proof. Unpaid late fees or debit notes alone do not list an account. |
 | INV-21 | pending | B2.10 | Nightly ledger check: balance equals the sum of the ledger; every CONFIRMED payment has a ledger entry; no unallocated credit while an invoice is unpaid. |

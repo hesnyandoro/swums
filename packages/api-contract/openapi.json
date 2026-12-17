@@ -334,7 +334,18 @@
             "$ref": "#/components/schemas/Uuid"
           },
           "reading_value": {
-            "$ref": "#/components/schemas/VolumeM3"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VolumeM3"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Null only when exception_code is NO_ACCESS or METER_FAULTY (spec §4). Up to 3 decimals (D5)."
+              }
+            ]
           },
           "reading_date": {
             "$ref": "#/components/schemas/Date"
