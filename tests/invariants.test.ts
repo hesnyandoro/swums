@@ -22,6 +22,7 @@ describe('invariant traceability', () => {
     expect(catalog.get('INV-08')?.status).toBe('implemented')
     expect(catalog.get('INV-09')?.status).toBe('implemented')
     expect(catalog.get('INV-10')?.status).toBe('implemented')
+    expect(catalog.get('INV-13')?.status).toBe('implemented')
     expect(catalog.get('INV-15')?.status).toBe('implemented')
     expect(catalog.get('INV-16')?.status).toBe('implemented')
     expect(catalog.get('INV-17')?.status).toBe('implemented')
@@ -61,6 +62,7 @@ describe('invariant traceability', () => {
         { path: 'tests/auth-iat.test.ts', text: 'INV-16 pure iat check' },
         { path: 'tests/auth-principal.test.ts', text: 'INV-17 principals never cross' },
         { path: 'tests/auth-hooks-b205.test.ts', text: 'INV-16 / INV-17 end-to-end' },
+        { path: 'tests/reconciliation-inv13.test.ts', text: 'INV-13 Paybill reconciliation scope' },
         { path: 'tests/readings-inv19.test.ts', text: 'INV-19 Idempotency-Key readings' },
         { path: 'tests/extra.test.ts', text: `it('${unknown}', () => {})` },
       ]),

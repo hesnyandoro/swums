@@ -17,7 +17,9 @@ BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = role_name) THEN
       BEGIN
         EXECUTE format('CREATE ROLE %I LOGIN', role_name);
-      EXCEPTION WHEN duplicate_object THEN
+      -- Parallel CI/test workers can race: Postgres may raise duplicate_object
+      -- (42710) or unique_violation (23505) on pg_authid.rolname.
+      EXCEPTION WHEN duplicate_object OR unique_violation THEN
         NULL;
       END;
     END IF;
