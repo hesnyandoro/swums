@@ -221,6 +221,12 @@ describe('reading review', () => {
       exception_code: 'DUPLICATE',
       flags: ['CLOCK_SKEW'],
     }),
+    reading({
+      id: '50000000-0000-4000-8000-000000000005',
+      reading_value: null,
+      consumption_m3: null,
+      exception_code: 'NO_ACCESS',
+    }),
   ]
 
   it('shows 3-decimal volumes, exception flags, and a conflict badge', () => {
@@ -231,6 +237,7 @@ describe('reading review', () => {
     expect(screen.getAllByText('Negative').length).toBeGreaterThan(0)
     expect(document.querySelector('[data-status="CONFLICT"]')).toBeTruthy()
     expect(screen.getByText(/Clock skew/)).toBeInTheDocument()
+    expect(screen.getByText('No access')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Rollover' }))
     expect(screen.getByText('9999.000')).toBeInTheDocument()

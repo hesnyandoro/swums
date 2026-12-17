@@ -121,8 +121,8 @@ export function ReadingsView({ phase, readings, onRetry, busy = false, onReview 
           {
             id: 'value',
             header: t('readings.col.value'),
-            text: (row) => formatVolumeM3(row.reading_value) ?? row.reading_value,
-            cell: (row) => <span className="tabular-nums">{formatVolumeM3(row.reading_value) ?? row.reading_value}</span>,
+            text: (row) => formatVolumeM3(row.reading_value) ?? '',
+            cell: (row) => <span className="tabular-nums">{formatVolumeM3(row.reading_value) ?? '—'}</span>,
           },
           {
             id: 'usage',
