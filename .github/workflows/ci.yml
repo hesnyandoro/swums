@@ -74,6 +74,9 @@ jobs:
       - name: Queue config guard
         run: pnpm check:queues
 
+      - name: As-of clock production guard
+        run: pnpm check:clock
+
       - name: Invariant traceability
         run: pnpm check:invariants
 
