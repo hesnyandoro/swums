@@ -53,6 +53,7 @@ import {
 } from './modules/notifications'
 import { isDailyCron, runDailyOpsJobs } from './modules/ops'
 import { adminAccountImportImplementations } from './routes/admin-account-import'
+import { adminB303Implementations } from './routes/admin-b303'
 import { adminBillingRunImplementations } from './routes/admin-billing-runs'
 import { adminCorrectionImplementations } from './routes/admin-corrections'
 import { adminLateFeeImplementations } from './routes/admin-late-fees'
@@ -79,6 +80,7 @@ export {
   adminNotificationImplementations,
   adminReportImplementations,
   adminStatementImplementations,
+  adminB303Implementations,
   readingsImplementations,
   stkPushImplementations,
   portalImplementations,
@@ -240,6 +242,135 @@ export function createApp(options: CreateAppOptions = {}) {
     )
     app.use('/admin/invoices', requirePermission('billing:run'))
     app.use('/admin/invoices/*', requirePermission('billing:run'))
+    // B3.03: Customer 360, meters/swaps, tariffs, billing settings, approvals, dashboard, data-rights.
+    app.use('/admin/dashboard', requirePermission('customers:read'))
+    app.use('/admin/customers/*/data-rights', requirePermission('data_rights:run'))
+    app.use(
+      '/admin/customers',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        const permission: Permission = c.req.method === 'GET' ? 'customers:read' : 'customers:write'
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, permission)) {
+          return new Response(
+            JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' } }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
+    app.use(
+      '/admin/customers/*',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        if (c.req.path.includes('/data-rights')) {
+          await next()
+          return
+        }
+        const permission: Permission = c.req.method === 'GET' ? 'customers:read' : 'customers:write'
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, permission)) {
+          return new Response(
+            JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' } }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
+    app.use('/admin/accounts/*/meters/assign', requirePermission('customers:write'))
+    app.use('/admin/accounts/*/meter-swaps', requirePermission('customers:write'))
+    app.use(
+      '/admin/accounts',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        // Credit/debit notes are payments:write (wired above on more specific paths).
+        if (c.req.path.includes('/credit-notes') || c.req.path.includes('/debit-notes')) {
+          await next()
+          return
+        }
+        const permission: Permission = c.req.method === 'GET' ? 'customers:read' : 'customers:write'
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, permission)) {
+          return new Response(
+            JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' } }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
+    app.use(
+      '/admin/accounts/*',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        if (
+          c.req.path.includes('/credit-notes') ||
+          c.req.path.includes('/debit-notes') ||
+          c.req.path.includes('/meters/assign') ||
+          c.req.path.includes('/meter-swaps') ||
+          c.req.path.endsWith('/ledger')
+        ) {
+          await next()
+          return
+        }
+        const permission: Permission = c.req.method === 'GET' ? 'customers:read' : 'customers:write'
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, permission)) {
+          return new Response(
+            JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' } }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
+    app.use(
+      '/admin/meters',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        const permission: Permission = c.req.method === 'GET' ? 'customers:read' : 'customers:write'
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, permission)) {
+          return new Response(
+            JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' } }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
+    app.use('/admin/tariffs/*/publish', requirePermission('settings:write'))
+    app.use('/admin/tariffs', requirePermission('customers:read'))
+    app.use(
+      '/admin/tariffs/*',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        if (c.req.path.endsWith('/publish')) {
+          await next()
+          return
+        }
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, 'customers:read')) {
+          return new Response(
+            JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' } }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
+    app.use(
+      '/admin/billing-settings',
+      createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
+        const permission: Permission = c.req.method === 'GET' ? 'customers:read' : 'settings:write'
+        const principal = getStaffPrincipal(c.get('principal'))
+        if (!roleHasPermission(principal.role, permission)) {
+          return new Response(
+            JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Staff role does not allow this action' } }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        await next()
+      }),
+    )
+    app.use('/admin/approvals/*/decide', requirePermission('approvals:decide'))
+    app.use('/admin/approvals', requirePermission('approvals:decide'))
     // B3.04: estate account import (preview / confirm / template) — ADMIN customers:write.
     app.use('/admin/imports/accounts', requirePermission('customers:write'))
     app.use('/admin/imports/accounts/*', requirePermission('customers:write'))
@@ -264,6 +395,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...adminLateFeeImplementations,
       ...adminNotificationImplementations,
       ...adminStatementImplementations,
+      ...adminB303Implementations,
       ...adminAccountImportImplementations,
       ...stkPushImplementations,
       ...readingsImplementations,

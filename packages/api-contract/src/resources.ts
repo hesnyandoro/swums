@@ -514,12 +514,61 @@ export const ApprovalSchema = z
   })
   .openapi('Approval')
 
+/** Insert-only audit trail row for Customer 360 (spec §9.3). PII in values is masked. */
+export const AuditEntrySchema = z
+  .object({
+    id: z.string(),
+    occurred_at: TimestampSchema,
+    actor_kind: z.enum(['STAFF', 'CUSTOMER', 'SYSTEM']),
+    actor: z.string().nullable(),
+    action: z.string(),
+    entity_type: z.string(),
+    entity_id: z.string(),
+    reason: z.string().nullable(),
+  })
+  .openapi('AuditEntry')
+
+/** Meter row as shown on Customer 360, with assignment history. */
+export const CustomerMeterSchema = MeterSchema.extend({
+  account_id: UuidSchema.nullable(),
+  from_date: DateSchema.nullable(),
+  to_date: DateSchema.nullable(),
+}).openapi('CustomerMeter')
+
+export const AccountBalanceSchema = z
+  .object({
+    account_id: UuidSchema,
+    account_number: AccountNumberSchema,
+    balance: LedgerMoneySchema,
+  })
+  .openapi('AccountBalance')
+
+/**
+ * Customer 360 aggregate (B3.03). Additive fields beyond the base Customer +
+ * accounts / properties / notifications shape.
+ */
+export const Customer360Schema = CustomerSchema.extend({
+  accounts: z.array(AccountSchema),
+  properties: z.array(PropertySchema),
+  notifications: z.array(NotificationSchema),
+  meters: z.array(CustomerMeterSchema),
+  recent_readings: z.array(ReadingSchema),
+  invoices: z.array(InvoiceSummarySchema),
+  payments: z.array(PaymentSchema),
+  account_balances: z.array(AccountBalanceSchema),
+  audit_entries: z.array(AuditEntrySchema),
+}).openapi('Customer360')
+
 export const DashboardSchema = z
   .object({
     late_fee_block: z.object({
       blocked: z.boolean(),
       gates: z.array(LateFeeGateSchema),
       last_run_at: TimestampSchema.nullable(),
+      /** Latest late_fee_job_runs.outcome (INV-12 / B2.09). */
+      last_outcome: LateFeeJobOutcomeSchema.nullable(),
+      /** True when the system owner may force-run past gates (late_fee:force). */
+      force_run_available: z.boolean(),
     }),
     stale_receipts: z.array(
       z.object({
@@ -527,6 +576,8 @@ export const DashboardSchema = z
         payment_id: UuidSchema,
         account_number: AccountNumberSchema,
         created_at: TimestampSchema,
+        /** Whole hours since created_at (receipt sweeper >48h list, spec §5.3). */
+        age_hours: z.number().int().min(0),
       }),
     ),
     open_dead_letters: z.number().int().min(0),
@@ -597,14 +648,22 @@ export const UsageRowSchema = z
   .openapi('UsageRow')
 
 export type Customer = z.infer<typeof CustomerSchema>
+export type Customer360 = z.infer<typeof Customer360Schema>
+export type CustomerMeter = z.infer<typeof CustomerMeterSchema>
+export type Property = z.infer<typeof PropertySchema>
 export type Account = z.infer<typeof AccountSchema>
 export type AccountDetail = z.infer<typeof AccountDetailSchema>
 export type Meter = z.infer<typeof MeterSchema>
+export type MeterSwap = z.infer<typeof MeterSwapSchema>
+export type AuditEntry = z.infer<typeof AuditEntrySchema>
+export type Approval = z.infer<typeof ApprovalSchema>
+export type Dashboard = z.infer<typeof DashboardSchema>
 export type Reading = z.infer<typeof ReadingSchema>
 export type ReadingFlag = z.infer<typeof ReadingFlagSchema>
 export type ReaderRoute = z.infer<typeof ReaderRouteSchema>
 export type ImportPreview = z.infer<typeof ImportPreviewSchema>
 export type Tariff = z.infer<typeof TariffSchema>
+export type TariffSlab = z.infer<typeof TariffSlabSchema>
 export type BillingSettings = z.infer<typeof BillingSettingsSchema>
 export type BillingRun = z.infer<typeof BillingRunSchema>
 export type Invoice = z.infer<typeof InvoiceSchema>

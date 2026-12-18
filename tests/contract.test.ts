@@ -22,6 +22,7 @@ import { authHookImplementations } from '../apps/api/src/modules/auth'
 import { dlrImplementations } from '../apps/api/src/modules/notifications'
 import { callbackImplementations } from '../apps/api/src/modules/payments'
 import { adminAccountImportImplementations } from '../apps/api/src/routes/admin-account-import'
+import { adminB303Implementations } from '../apps/api/src/routes/admin-b303'
 import { adminBillingRunImplementations } from '../apps/api/src/routes/admin-billing-runs'
 import { adminCorrectionImplementations } from '../apps/api/src/routes/admin-corrections'
 import { adminLateFeeImplementations } from '../apps/api/src/routes/admin-late-fees'
@@ -53,6 +54,7 @@ const landedImplementations = [
   ...readingsImplementations,
   ...adminBillingRunImplementations,
   ...adminLateFeeImplementations,
+  ...adminB303Implementations,
   ...authHookImplementations,
   ...portalImplementations,
   ...signedLinkImplementations,
@@ -152,25 +154,30 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('listLateFees')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('setInvoiceNoLateFee')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('listDisconnections')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getAdminDashboard')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listCustomers')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createCustomer')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getCustomer')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('updateCustomer')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createCustomerDataRights')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listAccounts')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createAccount')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getAccount')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listMeters')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createMeter')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('assignMeter')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('createMeterSwap')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listTariffs')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getTariff')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('publishTariff')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getBillingSettings')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('updateBillingSettings')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('listApprovals')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('decideApproval')
     // Snapshot of the clean list for later items to tick off.
     expect(unimplemented.map((route) => `${route.method} ${route.path} (${route.owner})`).sort()).toMatchInlineSnapshot(`
       [
-        "GET /admin/accounts (B3.03)",
-        "GET /admin/accounts/{accountId} (B3.03)",
         "GET /admin/accounts/{accountId}/ledger (B1.11)",
-        "GET /admin/approvals (B3.03)",
-        "GET /admin/billing-settings (B3.03)",
-        "GET /admin/customers (B3.03)",
-        "GET /admin/customers/{id} (B3.03)",
-        "GET /admin/dashboard (B3.03)",
-        "GET /admin/meters (B3.03)",
-        "GET /admin/tariffs (B3.03)",
-        "GET /admin/tariffs/{id} (B3.03)",
-        "POST /admin/accounts/{accountId}/meter-swaps (B3.03)",
-        "POST /admin/approvals/{id}/decide (B3.03)",
-        "POST /admin/customers/{id}/data-rights (B3.03)",
-        "POST /admin/tariffs/{id}/publish (B3.03)",
-        "PUT /admin/billing-settings (B3.03)",
       ]
     `)
   })
