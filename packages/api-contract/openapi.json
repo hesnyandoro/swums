@@ -3941,7 +3941,7 @@
           "columns",
           "rows"
         ],
-        "description": "Columns are pending the report definitions (build plan D11). Cell values are strings; money stays a string."
+        "description": "Five launch reports (B3.02 / spec §2.2). Cell values are strings; money stays a string (never a float)."
       },
       "ReportId": {
         "type": "string",
@@ -13229,7 +13229,7 @@
     "/admin/reports/{report}": {
       "get": {
         "operationId": "getReport",
-        "summary": "One of the five launch reports as JSON. Columns pending report definitions (D11).",
+        "summary": "One of the five launch reports as JSON (collections-by-day, aged-debtors, unmatched-payments, consumption-by-meter, revenue-vs-collection).",
         "tags": [
           "admin"
         ],
@@ -13265,6 +13265,136 @@
             "description": "YYYY-MM-DD, Africa/Nairobi calendar date.",
             "name": "to",
             "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PaymentMethod"
+                },
+                {
+                  "description": "Payment channel filter (collections / unmatched). PAYBILL, STK_PUSH, CASH, BANK, TILL."
+                }
+              ]
+            },
+            "required": false,
+            "description": "Payment channel filter (collections / unmatched). PAYBILL, STK_PUSH, CASH, BANK, TILL.",
+            "name": "method",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PaymentStatus"
+                },
+                {
+                  "description": "Payment status filter for unmatched-payments (UNMATCHED includes INTENT_MISMATCH)."
+                }
+              ]
+            },
+            "required": false,
+            "description": "Payment status filter for unmatched-payments (UNMATCHED includes INTENT_MISMATCH).",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "disconnection"
+              ],
+              "description": "aged-debtors: disconnection = only §7.2-eligible accounts."
+            },
+            "required": false,
+            "description": "aged-debtors: disconnection = only §7.2-eligible accounts.",
+            "name": "tab",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "boolean",
+              "description": "aged-debtors: when true, same as tab=disconnection."
+            },
+            "required": false,
+            "description": "aged-debtors: when true, same as tab=disconnection.",
+            "name": "disconnection_eligible",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BillingPeriod"
+                },
+                {
+                  "description": "Single billing period YYYY-MM (consumption / revenue)."
+                }
+              ]
+            },
+            "required": false,
+            "description": "Single billing period YYYY-MM (consumption / revenue).",
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BillingPeriod"
+                },
+                {
+                  "description": "Inclusive start billing period YYYY-MM."
+                }
+              ]
+            },
+            "required": false,
+            "description": "Inclusive start billing period YYYY-MM.",
+            "name": "from_period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BillingPeriod"
+                },
+                {
+                  "description": "Inclusive end billing period YYYY-MM."
+                }
+              ]
+            },
+            "required": false,
+            "description": "Inclusive end billing period YYYY-MM.",
+            "name": "to_period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/AccountNumber"
+            },
+            "required": false,
+            "name": "account_number",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": false,
+            "name": "meter_serial",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/CustomerCategory"
+            },
+            "required": false,
+            "name": "customer_category",
+            "in": "query"
           }
         ],
         "responses": {
@@ -13283,14 +13413,24 @@
                       "label": "Day"
                     },
                     {
-                      "key": "amount_kes",
+                      "key": "channel",
+                      "label": "Channel"
+                    },
+                    {
+                      "key": "payment_count",
+                      "label": "Count"
+                    },
+                    {
+                      "key": "total_kes",
                       "label": "Collected (KES)"
                     }
                   ],
                   "rows": [
                     {
                       "day": "2027-01-14",
-                      "amount_kes": "3370"
+                      "channel": "PAYBILL",
+                      "payment_count": "2",
+                      "total_kes": "3370"
                     }
                   ]
                 },
@@ -13366,7 +13506,7 @@
     "/admin/reports/{report}/csv": {
       "get": {
         "operationId": "getReportCsv",
-        "summary": "Plain CSV download of the same report (spec §2.2).",
+        "summary": "Plain CSV download of the same report (spec §2.2). RFC 4180 with formula-injection neutralization.",
         "tags": [
           "admin"
         ],
@@ -13402,14 +13542,144 @@
             "description": "YYYY-MM-DD, Africa/Nairobi calendar date.",
             "name": "to",
             "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PaymentMethod"
+                },
+                {
+                  "description": "Payment channel filter (collections / unmatched). PAYBILL, STK_PUSH, CASH, BANK, TILL."
+                }
+              ]
+            },
+            "required": false,
+            "description": "Payment channel filter (collections / unmatched). PAYBILL, STK_PUSH, CASH, BANK, TILL.",
+            "name": "method",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PaymentStatus"
+                },
+                {
+                  "description": "Payment status filter for unmatched-payments (UNMATCHED includes INTENT_MISMATCH)."
+                }
+              ]
+            },
+            "required": false,
+            "description": "Payment status filter for unmatched-payments (UNMATCHED includes INTENT_MISMATCH).",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "disconnection"
+              ],
+              "description": "aged-debtors: disconnection = only §7.2-eligible accounts."
+            },
+            "required": false,
+            "description": "aged-debtors: disconnection = only §7.2-eligible accounts.",
+            "name": "tab",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "boolean",
+              "description": "aged-debtors: when true, same as tab=disconnection."
+            },
+            "required": false,
+            "description": "aged-debtors: when true, same as tab=disconnection.",
+            "name": "disconnection_eligible",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BillingPeriod"
+                },
+                {
+                  "description": "Single billing period YYYY-MM (consumption / revenue)."
+                }
+              ]
+            },
+            "required": false,
+            "description": "Single billing period YYYY-MM (consumption / revenue).",
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BillingPeriod"
+                },
+                {
+                  "description": "Inclusive start billing period YYYY-MM."
+                }
+              ]
+            },
+            "required": false,
+            "description": "Inclusive start billing period YYYY-MM.",
+            "name": "from_period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BillingPeriod"
+                },
+                {
+                  "description": "Inclusive end billing period YYYY-MM."
+                }
+              ]
+            },
+            "required": false,
+            "description": "Inclusive end billing period YYYY-MM.",
+            "name": "to_period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/AccountNumber"
+            },
+            "required": false,
+            "name": "account_number",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": false,
+            "name": "meter_serial",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/CustomerCategory"
+            },
+            "required": false,
+            "name": "customer_category",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "CSV download.",
+            "description": "CSV download (text/csv; charset=utf-8, Content-Disposition attachment).",
             "content": {
               "text/csv": {
-                "example": "day,amount_kes\n2027-01-14,3370\n",
+                "example": "day,channel,payment_count,total_kes\r\n2027-01-14,PAYBILL,2,3370\r\n",
                 "schema": {
                   "type": "string"
                 }

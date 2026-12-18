@@ -57,6 +57,7 @@ import { adminCorrectionImplementations } from './routes/admin-corrections'
 import { adminLateFeeImplementations } from './routes/admin-late-fees'
 import { adminNotificationImplementations } from './routes/admin-notifications'
 import { adminPaymentImplementations } from './routes/admin-payments'
+import { adminReportImplementations } from './routes/admin-reports'
 import { adminStatementImplementations } from './routes/admin-statements'
 import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
@@ -73,6 +74,7 @@ export {
   adminBillingRunImplementations,
   adminLateFeeImplementations,
   adminNotificationImplementations,
+  adminReportImplementations,
   adminStatementImplementations,
   readingsImplementations,
   stkPushImplementations,
@@ -226,6 +228,9 @@ export function createApp(options: CreateAppOptions = {}) {
     )
     app.use('/admin/invoices', requirePermission('billing:run'))
     app.use('/admin/invoices/*', requirePermission('billing:run'))
+    // B3.02: five launch reports + CSV.
+    app.use('/admin/reports', requirePermission('reports:read'))
+    app.use('/admin/reports/*', requirePermission('reports:read'))
     app.use('/read/api/*', staffAuth)
     app.use('/read/api/*', requirePermission('reader:sync'))
     app.use('/portal/*', portalAuth)
@@ -250,6 +255,8 @@ export function createApp(options: CreateAppOptions = {}) {
       ...authHookImplementations,
       // B2.08: signed bill link (HTML + balance + PDF).
       ...signedLinkImplementations,
+      // B3.02: five launch reports + CSV.
+      ...adminReportImplementations,
     ]),
   )
   return app

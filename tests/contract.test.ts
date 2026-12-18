@@ -26,6 +26,7 @@ import { adminCorrectionImplementations } from '../apps/api/src/routes/admin-cor
 import { adminLateFeeImplementations } from '../apps/api/src/routes/admin-late-fees'
 import { adminNotificationImplementations } from '../apps/api/src/routes/admin-notifications'
 import { adminPaymentImplementations } from '../apps/api/src/routes/admin-payments'
+import { adminReportImplementations } from '../apps/api/src/routes/admin-reports'
 import { adminStatementImplementations } from '../apps/api/src/routes/admin-statements'
 import { deadLetterImplementations } from '../apps/api/src/routes/dead-letters'
 import { meImplementations } from '../apps/api/src/routes/me'
@@ -51,6 +52,7 @@ const landedImplementations = [
   ...adminLateFeeImplementations,
   ...authHookImplementations,
   ...signedLinkImplementations,
+  ...adminReportImplementations,
 ]
 
 describe('health and OpenAPI', () => {
@@ -156,8 +158,6 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /admin/dashboard (B3.03)",
         "GET /admin/imports/accounts/template (B3.04)",
         "GET /admin/meters (B3.03)",
-        "GET /admin/reports/{report} (B3.02)",
-        "GET /admin/reports/{report}/csv (B3.02)",
         "GET /admin/tariffs (B3.03)",
         "GET /admin/tariffs/{id} (B3.03)",
         "GET /portal/accounts (B3.01)",
