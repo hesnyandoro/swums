@@ -105,6 +105,15 @@ export const SIGNED_LINK_RATE_LIMITS = {
   ip: { name: 'signed_link_ip', limit: 120, windowSeconds: 10 * 60 },
 } as const satisfies Record<string, RateLimitWindow>
 
+/**
+ * Portal account-link ceilings (B3.01 / §9.2): linking is rate-limited and
+ * audit-logged. Per-subject (Supabase user id) and per-IP windows.
+ */
+export const LINK_RATE_LIMITS = {
+  subject: { name: 'portal_link_subject', limit: 5, windowSeconds: 10 * 60 },
+  ip: { name: 'portal_link_ip', limit: 20, windowSeconds: 10 * 60 },
+} as const satisfies Record<string, RateLimitWindow>
+
 function bucketStartSeconds(nowSeconds: number, windowSeconds: number): number {
   return Math.floor(nowSeconds / windowSeconds) * windowSeconds
 }
@@ -241,6 +250,27 @@ export async function enforceSignedLinkViewRateLimits(options: {
     options.kv,
     `ip:${options.ip || 'unknown'}`,
     [SIGNED_LINK_RATE_LIMITS.ip],
+    options.clock,
+  )
+}
+
+export async function enforcePortalLinkRateLimits(options: {
+  kv: RateLimitKv
+  subject: string
+  ip: string
+  clock?: Clock
+}): Promise<MultiWindowDecision> {
+  const subject = await checkRateLimits(
+    options.kv,
+    `subject:${options.subject}`,
+    [LINK_RATE_LIMITS.subject],
+    options.clock,
+  )
+  if (!subject.allowed) return subject
+  return checkRateLimits(
+    options.kv,
+    `ip:${options.ip || 'unknown'}`,
+    [LINK_RATE_LIMITS.ip],
     options.clock,
   )
 }

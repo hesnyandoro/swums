@@ -597,7 +597,8 @@ export const ReportSchema = z
     rows: z.array(z.record(z.string(), z.string().nullable())),
   })
   .openapi('Report', {
-    description: 'Columns are pending the report definitions (build plan D11). Cell values are strings; money stays a string.',
+    description:
+      'Five launch reports (B3.02 / spec §2.2). Cell values are strings; money stays a string (never a float).',
   })
 
 export const ImportRowResultSchema = z
@@ -605,8 +606,21 @@ export const ImportRowResultSchema = z
     row_no: z.number().int().min(1),
     key: z.string().nullable(),
     errors: z.array(z.string()),
+    /** Non-blocking notes (B3.04 account import). */
+    warnings: z.array(z.string()).optional(),
+    /** Normalised field values after validation (B3.04). */
+    normalized: z.record(z.string(), z.string().nullable()).optional(),
   })
   .openapi('ImportRowResult')
+
+/** Opening-balance totals for an account import batch (B3.04). */
+export const AccountImportTotalsSchema = z
+  .object({
+    debit_opening_balance_kes: LedgerMoneySchema,
+    credit_opening_balance_kes: LedgerMoneySchema,
+    net_opening_balance_kes: LedgerMoneySchema,
+  })
+  .openapi('AccountImportTotals')
 
 export const ImportPreviewSchema = z
   .object({
@@ -615,6 +629,13 @@ export const ImportPreviewSchema = z
     error_count: z.number().int().min(0),
     rows: z.array(ImportRowResultSchema),
     expires_at: TimestampSchema,
+    /** SHA-256 of the normalised batch payload (B3.04). */
+    content_sha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional()
+      .openapi({ description: 'Deterministic batch hash (hex SHA-256).' }),
+    totals: AccountImportTotalsSchema.optional(),
   })
   .openapi('ImportPreview')
 

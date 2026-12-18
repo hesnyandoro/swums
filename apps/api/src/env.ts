@@ -106,4 +106,12 @@ export interface Env {
   INVOICE_LINK_TTL_SECONDS?: string
   /** M-Pesa Paybill shown on PDF / signed-link page (falls back to DARAJA_SHORTCODE). */
   MPESA_PAYBILL?: string
+  /**
+   * §12 operational alert channels (B2.10). Optional Worker secrets / vars.
+   * Alert dispatch must not depend on Postgres.
+   */
+  RESEND_API_KEY?: string
+  RESEND_FROM_EMAIL?: string
+  ALERT_TO_EMAIL?: string
+  ALERT_TO_SMS?: string
 }

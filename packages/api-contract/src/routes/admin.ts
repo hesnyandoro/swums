@@ -1,9 +1,11 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import {
+  AccountNumberSchema,
   BillingPeriodSchema,
   BooleanQuerySchema,
   DateRangeQuerySchema,
   DateSchema,
+  KenyaMsisdnInputSchema,
   PhoneSchema,
   PageQuerySchema,
   ReasonSchema,
@@ -15,9 +17,12 @@ import {
 import {
   ApprovalStatusSchema,
   CorrectionKindSchema,
+  CustomerCategorySchema,
   DataRightsKindSchema,
   ManualNoticeKindSchema,
   ManualPaymentMethodSchema,
+  PaymentMethodSchema,
+  PaymentStatusSchema,
   ReadingReviewActionSchema,
   ReportIdSchema,
   StaffRoleSchema,
@@ -225,21 +230,134 @@ const reportExample = {
   generated_at: '2027-01-14T12:00:00+03:00',
   columns: [
     { key: 'day', label: 'Day' },
-    { key: 'amount_kes', label: 'Collected (KES)' },
+    { key: 'channel', label: 'Channel' },
+    { key: 'payment_count', label: 'Count' },
+    { key: 'total_kes', label: 'Collected (KES)' },
   ],
-  rows: [{ day: '2027-01-14', amount_kes: '3370' }],
+  rows: [{ day: '2027-01-14', channel: 'PAYBILL', payment_count: '2', total_kes: '3370' }],
 }
+
+/** Shared filters for the five launch reports (B3.02). Unused filters are ignored per report. */
+export const ReportQuerySchema = DateRangeQuerySchema.extend({
+  method: PaymentMethodSchema.optional().openapi({
+    description: 'Payment channel filter (collections / unmatched). PAYBILL, STK_PUSH, CASH, BANK, TILL.',
+  }),
+  status: PaymentStatusSchema.optional().openapi({
+    description: 'Payment status filter for unmatched-payments (UNMATCHED includes INTENT_MISMATCH).',
+  }),
+  tab: z.enum(['all', 'disconnection']).optional().openapi({
+    description: 'aged-debtors: disconnection = only §7.2-eligible accounts.',
+  }),
+  disconnection_eligible: BooleanQuerySchema.optional().openapi({
+    description: 'aged-debtors: when true, same as tab=disconnection.',
+  }),
+  period: BillingPeriodSchema.optional().openapi({
+    description: 'Single billing period YYYY-MM (consumption / revenue).',
+  }),
+  from_period: BillingPeriodSchema.optional().openapi({
+    description: 'Inclusive start billing period YYYY-MM.',
+  }),
+  to_period: BillingPeriodSchema.optional().openapi({
+    description: 'Inclusive end billing period YYYY-MM.',
+  }),
+  account_number: AccountNumberSchema.optional(),
+  meter_serial: z.string().trim().min(1).max(64).optional(),
+  customer_category: CustomerCategorySchema.optional(),
+}).openapi('ReportQuery')
 
 const importPreviewExample = {
   import_id: ids.accountImport,
   valid_count: 48,
   error_count: 2,
   rows: [
-    { row_no: 1, key: 'H12', errors: [] },
+    {
+      row_no: 1,
+      key: 'H12',
+      errors: [],
+      warnings: [],
+      normalized: {
+        account_number: 'H12',
+        customer_name: 'Test Resident A',
+        phone: '+254700000001',
+        email: null,
+        address: 'House H12',
+        tariff_category: 'DOMESTIC',
+        opening_balance_date: '2026-11-10',
+        opening_reading_m3: '1200.000',
+        opening_balance_kes: '0.00',
+        meter_serial: 'TEST-MTR-0001',
+        dial_digits: '5',
+      },
+    },
     { row_no: 2, key: null, errors: ['account_number is required'] },
   ],
   expires_at: '2027-01-14T13:00:00+03:00',
+  content_sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  totals: {
+    debit_opening_balance_kes: '1500.00',
+    credit_opening_balance_kes: '-200.00',
+    net_opening_balance_kes: '1300.00',
+  },
 }
+
+const ACCOUNT_IMPORT_TEMPLATE =
+  'account_number,customer_name,phone,email,address,tariff_category,opening_balance_date,opening_reading_m3,opening_balance_kes,meter_serial,dial_digits,meter_make,meter_model,installation_date\n'
+
+const AccountImportRowInputSchema = z
+  .object({
+    account_number: AccountNumberSchema,
+    customer_name: z.string().min(1),
+    phone: KenyaMsisdnInputSchema,
+    email: z.email().optional().nullable(),
+    address: z.string().min(1),
+    tariff_category: CustomerCategorySchema.optional(),
+    opening_balance_date: DateSchema,
+    opening_reading_m3: VolumeM3Schema,
+    opening_balance_kes: z.string().min(1),
+    meter_serial: z.string().min(1),
+    dial_digits: z.number().int().min(1).max(9),
+    meter_make: z.string().min(1).optional().nullable(),
+    meter_model: z.string().min(1).optional().nullable(),
+    installation_date: DateSchema.optional().nullable(),
+  })
+  .openapi('AccountImportRowInput')
+
+const AccountImportBodySchema = z
+  .object({
+    csv: z.string().min(1).optional(),
+    rows: z.array(AccountImportRowInputSchema).min(1).optional(),
+  })
+  .refine((body) => Boolean(body.csv) !== Boolean(body.rows), {
+    message: 'Provide exactly one of csv or rows',
+  })
+  .openapi('AccountImportBody')
+
+const ConfirmAccountImportBodySchema = z
+  .object({
+    import_id: UuidSchema,
+    csv: z.string().min(1).optional(),
+    rows: z.array(AccountImportRowInputSchema).min(1).optional(),
+    content_sha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+  })
+  .refine((body) => Boolean(body.csv) !== Boolean(body.rows), {
+    message: 'Provide exactly one of csv or rows',
+  })
+  .openapi('ConfirmAccountImportBody')
+
+const AccountImportResultSchema = z
+  .object({
+    imported: z.number().int().min(0),
+    import_id: UuidSchema,
+    content_sha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    net_opening_balance_kes: LedgerMoneySchema.optional(),
+  })
+  .openapi('AccountImportResult')
 
 const swapExample = {
   id: ids.swap,
@@ -1790,10 +1908,7 @@ export const getAccountImportTemplateRoute = createRoute({
   security: security.staff,
   responses: responses(
     {
-      200: csv(
-        'CSV template for the 50 accounts.',
-        'account_number,customer_name,phone,address,opening_balance_date,opening_reading_m3,opening_balance_kes,meter_serial,dial_digits\n',
-      ),
+      200: csv('CSV template for the 50 accounts.', ACCOUNT_IMPORT_TEMPLATE),
     },
     staffErrors,
   ),
@@ -1803,12 +1918,13 @@ export const previewAccountImportRoute = createRoute({
   method: 'post',
   path: '/admin/imports/accounts/preview',
   operationId: 'previewAccountImport',
+  summary: 'Dry-run validation of estate account import (CSV or JSON rows). No database writes.',
   tags,
   'x-swums-owner': 'B3.04',
   security: security.staff,
   request: {
-    body: jsonBody(z.object({ csv: z.string().min(1) }).openapi('AccountImportBody'), {
-      csv: 'account_number,customer_name,phone,address,opening_balance_date,opening_reading_m3,opening_balance_kes,meter_serial,dial_digits\nH12,Test Resident A,+254700000001,House H12,2026-11-10,1200.000,0,TEST-MTR-0001,5\n',
+    body: jsonBody(AccountImportBodySchema, {
+      csv: `${ACCOUNT_IMPORT_TEMPLATE}H12,Test Resident A,+254700000001,,House H12,DOMESTIC,2026-11-10,1200.000,0,TEST-MTR-0001,5,,,\n`,
     }),
   },
   responses: responses(
@@ -1821,24 +1937,29 @@ export const confirmAccountImportRoute = createRoute({
   method: 'post',
   path: '/admin/imports/accounts/confirm',
   operationId: 'confirmAccountImport',
-  summary: 'Confirm a previewed import: opening balances as OPENING_BALANCE entries (spec §4).',
+  summary:
+    'Commit a validated account import: customers, properties, accounts, meters, opening readings, OPENING_BALANCE ledger entries (spec §4, §14). Optional Idempotency-Key header returns the prior commit without double-posting.',
   tags,
   'x-swums-owner': 'B3.04',
   security: security.staff,
   request: {
-    body: jsonBody(z.object({ import_id: UuidSchema }).openapi('ConfirmAccountImportBody'), {
+    body: jsonBody(ConfirmAccountImportBodySchema, {
       import_id: ids.accountImport,
+      csv: `${ACCOUNT_IMPORT_TEMPLATE}H12,Test Resident A,+254700000001,,House H12,DOMESTIC,2026-11-10,1200.000,0,TEST-MTR-0001,5,,,\n`,
+      content_sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     }),
   },
   responses: responses(
     {
-      201: json(
-        z.object({ imported: z.number().int().min(0), import_id: UuidSchema }).openapi('AccountImportResult'),
-        'Imported.',
-        { imported: 48, import_id: ids.accountImport },
-      ),
+      201: json(AccountImportResultSchema, 'Imported.', {
+        imported: 48,
+        import_id: ids.accountImport,
+        content_sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        net_opening_balance_kes: '1300.00',
+      }),
     },
     notFound,
+    conflict('Import id or content hash mismatch, or batch has validation errors.'),
     staffErrors,
   ),
 })
@@ -1847,13 +1968,14 @@ export const getReportRoute = createRoute({
   method: 'get',
   path: '/admin/reports/{report}',
   operationId: 'getReport',
-  summary: 'One of the five launch reports as JSON. Columns pending report definitions (D11).',
+  summary:
+    'One of the five launch reports as JSON (collections-by-day, aged-debtors, unmatched-payments, consumption-by-meter, revenue-vs-collection).',
   tags,
   'x-swums-owner': 'B3.02',
   security: security.staff,
   request: {
     params: z.object({ report: ReportIdSchema }),
-    query: DateRangeQuerySchema,
+    query: ReportQuerySchema,
   },
   responses: responses(
     { 200: json(ReportSchema, 'JSON rows.', reportExample) },
@@ -1866,16 +1988,21 @@ export const getReportCsvRoute = createRoute({
   method: 'get',
   path: '/admin/reports/{report}/csv',
   operationId: 'getReportCsv',
-  summary: 'Plain CSV download of the same report (spec §2.2).',
+  summary: 'Plain CSV download of the same report (spec §2.2). RFC 4180 with formula-injection neutralization.',
   tags,
   'x-swums-owner': 'B3.02',
   security: security.staff,
   request: {
     params: z.object({ report: ReportIdSchema }),
-    query: DateRangeQuerySchema,
+    query: ReportQuerySchema,
   },
   responses: responses(
-    { 200: csv('CSV download.', 'day,amount_kes\n2027-01-14,3370\n') },
+    {
+      200: csv(
+        'CSV download (text/csv; charset=utf-8, Content-Disposition attachment).',
+        'day,channel,payment_count,total_kes\r\n2027-01-14,PAYBILL,2,3370\r\n',
+      ),
+    },
     notFound,
     staffErrors,
   ),

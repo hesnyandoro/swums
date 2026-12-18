@@ -122,14 +122,13 @@ describe('INV-17 principals never cross', () => {
     })
     const app = createApp({ services: bundle.services })
 
-    // /portal/me is still owned by B3.01; auth must pass and the contract may 501.
+    // Auth must pass; B3.01 implements /portal/me (may 503 without Hyperdrive in this unit test).
     const response = await app.request('http://swums.example/portal/me', {
       headers: { authorization: `Bearer ${token}` },
     })
     expect(response.status).not.toBe(401)
     expect(response.status).not.toBe(403)
-    // B3.01 has not landed: authenticated callers still see the stub.
-    expect(response.status).toBe(501)
+    expect(response.status).not.toBe(501)
   })
 
   it('rejects a stale customer token (INV-16 via portal middleware)', async () => {
