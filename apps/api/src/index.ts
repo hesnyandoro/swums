@@ -19,11 +19,11 @@ import type { Env } from './env'
 import { crossSiteWriteGuard } from './guards/cross-site-write'
 import { createClock } from './clock'
 import {
-  ensureDraftBillingRunForClosingPeriod,
   handlePdfOutbox,
   handlePdfOutboxDlq,
   isPdfOutbox,
   isPdfOutboxDlq,
+  runLateFeeJobIfDue,
   type PdfOutboxMessage,
 } from './modules/billing'
 import {
@@ -39,6 +39,7 @@ import {
 import { authHookImplementations } from './modules/auth'
 import { asSqlClient, connectAppRw } from './modules/payments/db'
 import {
+  createConsoleAlertDispatcher,
   dispatchScheduledReminders,
   dlrImplementations,
   enqueueSmsOutbox,
@@ -50,15 +51,19 @@ import {
   runReceiptSweeper,
   type SmsOutboxMessage,
 } from './modules/notifications'
+import { isDailyCron, runDailyOpsJobs } from './modules/ops'
 import { adminAccountImportImplementations } from './routes/admin-account-import'
 import { adminBillingRunImplementations } from './routes/admin-billing-runs'
 import { adminCorrectionImplementations } from './routes/admin-corrections'
+import { adminLateFeeImplementations } from './routes/admin-late-fees'
 import { adminNotificationImplementations } from './routes/admin-notifications'
 import { adminPaymentImplementations } from './routes/admin-payments'
+import { adminReportImplementations } from './routes/admin-reports'
 import { adminStatementImplementations } from './routes/admin-statements'
 import { deadLetterImplementations } from './routes/dead-letters'
 import { meImplementations } from './routes/me'
 import { readingsImplementations } from './routes/readings'
+import { portalImplementations } from './modules/portal'
 import { signedLinkImplementations } from './routes/signed-link'
 import { stkPushImplementations } from './routes/stk-push'
 
@@ -70,12 +75,23 @@ export {
   adminCorrectionImplementations,
   adminAccountImportImplementations,
   adminBillingRunImplementations,
+  adminLateFeeImplementations,
   adminNotificationImplementations,
+  adminReportImplementations,
   adminStatementImplementations,
   readingsImplementations,
   stkPushImplementations,
+  portalImplementations,
 }
 export * from './auth'
+export {
+  createPortalImplementations,
+  linkPortalAccount,
+  unlinkCustomerIdentities,
+  PostgresCustomerLinkLookup,
+  findActiveCustomerLink,
+  PortalError,
+} from './modules/portal'
 
 export interface CreateAppOptions extends CreateAuthServicesOptions {
   /** When false, skip mounting auth middleware (contract-only smoke). Default true. */
@@ -121,6 +137,11 @@ export function createApp(options: CreateAppOptions = {}) {
     app.use('/admin/accounts/*/credit-notes', requirePermission('payments:write'))
     app.use('/admin/accounts/*/debit-notes', requirePermission('payments:write'))
     app.use('/admin/late-fees/*/waive', requirePermission('payments:write'))
+    // B2.09: late-fee list/job and disconnection list need payments:read / billing:run.
+    app.use('/admin/late-fees', requirePermission('payments:read'))
+    app.use('/admin/late-fee-job/run', requirePermission('billing:run'))
+    app.use('/admin/disconnections', requirePermission('reports:read'))
+    app.use('/admin/invoices/*/no-late-fee', requirePermission('payments:write'))
     app.use(
       '/admin/payments',
       createMiddleware<{ Bindings: Env; Variables: AuthVariables }>(async (c, next) => {
@@ -222,6 +243,9 @@ export function createApp(options: CreateAppOptions = {}) {
     // B3.04: estate account import (preview / confirm / template) — ADMIN customers:write.
     app.use('/admin/imports/accounts', requirePermission('customers:write'))
     app.use('/admin/imports/accounts/*', requirePermission('customers:write'))
+    // B3.02: five launch reports + CSV.
+    app.use('/admin/reports', requirePermission('reports:read'))
+    app.use('/admin/reports/*', requirePermission('reports:read'))
     app.use('/read/api/*', staffAuth)
     app.use('/read/api/*', requirePermission('reader:sync'))
     app.use('/portal/*', portalAuth)
@@ -237,6 +261,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...adminPaymentImplementations,
       ...adminCorrectionImplementations,
       ...adminBillingRunImplementations,
+      ...adminLateFeeImplementations,
       ...adminNotificationImplementations,
       ...adminStatementImplementations,
       ...adminAccountImportImplementations,
@@ -244,8 +269,12 @@ export function createApp(options: CreateAppOptions = {}) {
       ...readingsImplementations,
       // B2.05: Supabase Auth hooks (Send SMS, Before User Created, Custom Access Token).
       ...authHookImplementations,
+      // B3.01: portal me/link/accounts/dashboard/invoices/payments.
+      ...portalImplementations,
       // B2.08: signed bill link (HTML + balance + PDF).
       ...signedLinkImplementations,
+      // B3.02: five launch reports + CSV.
+      ...adminReportImplementations,
     ]),
   )
   return app
@@ -291,8 +320,63 @@ async function runScheduledJobs(env: Env): Promise<void> {
   }
 }
 
-/** B2.06: on the 1st, ensure a DRAFT run for the closing period. Never posts or sends bills. */
-async function runScheduledBillingDraft(env: Env): Promise<void> {
+/**
+ * B2.10 daily mid-morning EAT jobs (INV-04 cleanup, INV-21 ledger check,
+ * 29th reader-sync, §12 helpers, B2.06 DRAFT billing run). Dead-letter cleanup
+ * is R2-only and still runs when Hyperdrive / Postgres is down.
+ */
+async function runScheduledDailyOps(env: Env): Promise<void> {
+  const clock = createClock({
+    ENVIRONMENT: env.ENVIRONMENT,
+    ALLOW_AS_OF_CLOCK: env.ALLOW_AS_OF_CLOCK ?? (env.AS_OF_CLOCK_ENABLED === 'true' ? 'true' : undefined),
+    AS_OF: env.AS_OF,
+  })
+
+  let sql = null as ReturnType<typeof asSqlClient> | null
+  let client: Awaited<ReturnType<typeof connectAppRw>> | null = null
+  const connectionString = env.HYPERDRIVE?.connectionString
+  if (connectionString) {
+    try {
+      client = await connectAppRw(connectionString)
+      sql = asSqlClient(client)
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: 'daily_ops.db_unavailable',
+          error: error instanceof Error ? error.message : 'connect_failed',
+        }),
+      )
+    }
+  } else {
+    console.error(JSON.stringify({ event: 'daily_ops.db_skipped', reason: 'no_hyperdrive' }))
+  }
+
+  try {
+    const summary = await runDailyOpsJobs({ clock, env, client: sql })
+    console.info(JSON.stringify({ event: 'daily_ops.completed', ...summarizeDailyOps(summary) }))
+  } finally {
+    await client?.end().catch(() => undefined)
+  }
+}
+
+function summarizeDailyOps(summary: Awaited<ReturnType<typeof runDailyOpsJobs>>) {
+  return {
+    ledgerOk: summary.ledger?.ok ?? null,
+    ledgerViolations: summary.ledger?.violations.length ?? null,
+    readerSyncRan: summary.readerSync?.ran ?? null,
+    readerSyncMissing: summary.readerSync && summary.readerSync.ran ? summary.readerSync.missingCount : null,
+    deadLettersDeleted: summary.deadLetterCleanup?.deleted ?? null,
+    deadLettersOpen: summary.deadLetterCleanup?.openCount ?? null,
+    receiptsOver48h: summary.receiptsOver48h?.count ?? null,
+    unmatchedBacklog: summary.unmatchedBacklog?.count ?? null,
+    staleDumpOk: summary.staleDump?.ok ?? null,
+    billingDraftCreated: summary.billingDraft?.created ?? null,
+    errors: summary.errors,
+  }
+}
+
+/** B2.09 / INV-12: late-fee job from late_fee_day through month-end; gates always enforced. */
+async function runScheduledLateFees(env: Env): Promise<void> {
   const clock = createClock({
     ENVIRONMENT: env.ENVIRONMENT,
     ALLOW_AS_OF_CLOCK: env.ALLOW_AS_OF_CLOCK ?? (env.AS_OF_CLOCK_ENABLED === 'true' ? 'true' : undefined),
@@ -300,25 +384,53 @@ async function runScheduledBillingDraft(env: Env): Promise<void> {
   })
   const connectionString = env.HYPERDRIVE?.connectionString
   if (!connectionString) {
-    console.error(JSON.stringify({ event: 'billing_run.cron.skipped', reason: 'no_hyperdrive' }))
+    console.error(JSON.stringify({ event: 'late_fee.cron.skipped', reason: 'no_hyperdrive' }))
     return
   }
-  const client = await connectAppRw(connectionString)
+  if (!env.OBJECTS) {
+    console.error(JSON.stringify({ event: 'late_fee.cron.skipped', reason: 'no_objects' }))
+    return
+  }
+  const pgClient = await connectAppRw(connectionString)
+  const sql = asSqlClient(pgClient)
   try {
-    const result = await ensureDraftBillingRunForClosingPeriod(asSqlClient(client), {
-      todayNairobi: clock.todayNairobi(),
+    const run = await runLateFeeJobIfDue({
+      client: sql,
+      objects: env.OBJECTS,
+      clock,
+      actor: null,
+      force: false,
+      alerts: createConsoleAlertDispatcher(),
+      smsOutbox: env.SMS_OUTBOX ?? null,
+      // No Cloudflare queue metrics on the producer binding → R2 fallback (INV-12).
+      queueBacklog: null,
+      withTransaction: async (work) => {
+        await sql.query('BEGIN')
+        try {
+          const result = await work()
+          await sql.query('COMMIT')
+          return result
+        } catch (error) {
+          await sql.query('ROLLBACK').catch(() => undefined)
+          throw error
+        }
+      },
     })
+    if (!run) {
+      console.info(JSON.stringify({ event: 'late_fee.cron', skipped: true, reason: 'outside_window' }))
+      return
+    }
     console.info(
       JSON.stringify({
-        event: 'billing_run.cron',
-        created: result.created,
-        reason: result.created ? undefined : result.reason,
-        runId: result.run?.id ?? null,
-        billingPeriod: result.run?.billing_period ?? null,
+        event: 'late_fee.cron',
+        outcome: run.outcome,
+        feesApplied: run.fees_applied,
+        blockingGates: run.blocking_gates,
+        runId: run.id,
       }),
     )
   } finally {
-    await client.end().catch(() => undefined)
+    await pgClient.end().catch(() => undefined)
   }
 }
 
@@ -384,14 +496,19 @@ export default {
     }
   },
   /**
-   * Scheduled jobs:
-   * - B1.16: STK Query + EXPIRED sweep
-   * - B2.02: receipt sweeper (INV-15)
-   * - B2.07: REMINDER_12 / REMINDER_15 on the 12th and 15th EAT
-   * - B2.06: 1st-of-month DRAFT billing run (idempotent; never posts or sends)
+   * Scheduled jobs (by cron expression):
+   * - `* * * * *` — B1.16 STK Query + B2.02 receipt sweeper (INV-15) +
+   *   B2.07 REMINDER_12 / REMINDER_15 (no-op except 12th & 15th EAT) +
+   *   B2.09 late-fee job (INV-11/12) mid-month window with safe-to-run gates
+   * - `0 6 * * *` — B2.10 daily ops (INV-04 cleanup, INV-21 ledger check,
+   *   29th reader-sync, §12 helpers) + B2.06 DRAFT billing run
    */
-  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    if (isDailyCron(controller.cron)) {
+      await runScheduledDailyOps(env)
+      return
+    }
     await runScheduledJobs(env)
-    await runScheduledBillingDraft(env)
+    await runScheduledLateFees(env)
   },
 } satisfies ExportedHandler<Env>

@@ -4,6 +4,7 @@
  * B1.07: round_date and 25th-to-25th catch-up slicing (INV-10) — pure.
  * B2.06: monthly billing run state machine, calculate, approve, post, dump-gate (INV-18).
  * B2.08: invoice PDF (pdf-lib), signed link, Bill ready dispatch.
+ * B2.09: late-fee engine, safe-to-run gates, job log, disconnection query (INV-11/12/20).
  */
 export const billingModuleId = 'billing' as const
 
@@ -113,3 +114,52 @@ export {
   renderSignedLinkExpiredPage,
   renderSignedLinkInvalidPage,
 } from './signed-link-html'
+export {
+  addCalendarDays,
+  dateInSameMonth,
+  dayOfMonth,
+  dueDateExclusiveEnd,
+  isBeforeDueDateCutoff,
+  lastDayOfMonth,
+  latenessCutoffExclusiveEnd,
+} from './late-fee-cutoff'
+export { invoiceWasLateAtDueDate, type LatenessResult } from './late-fee-lateness'
+export { invoiceHasNoticeProof, type NoticeProofKind, type NoticeProofResult } from './late-fee-proof'
+export {
+  countOpenDeadLetters,
+  countRawCallbacksWithoutPayment,
+  evaluateLateFeeGates,
+  rawCallbackCorrelationId,
+  type LateFeeGateDeps,
+  type LateFeeGateEvaluation,
+  type QueueBacklogReader,
+} from './late-fee-gates'
+export {
+  applyLateFeeForInvoice,
+  applyLateFeesForDate,
+  listLateFeeCandidates,
+  type ApplyLateFeeResult,
+  type ApplyLateFeesSummary,
+  type LateFeeCandidate,
+} from './late-fee-engine'
+export {
+  isLateFeeJobWindow,
+  lateFeeBlockAlertDate,
+  LateFeeJobError,
+  runLateFeeJob,
+  runLateFeeJobIfDue,
+  type LateFeeJobRunDto,
+  type LateFeeJobSettings,
+  type RunLateFeeJobInput,
+} from './late-fee-job'
+export {
+  listDisconnections,
+  type DisconnectionEntryDto,
+  type ListDisconnectionsResult,
+} from './disconnections'
+export {
+  listLateFees,
+  setInvoiceNoLateFee,
+  type LateFeeListItem,
+  type ListLateFeesResult,
+} from './late-fee-admin'

@@ -546,7 +546,8 @@ export const ReportSchema = z
     rows: z.array(z.record(z.string(), z.string().nullable())),
   })
   .openapi('Report', {
-    description: 'Columns are pending the report definitions (build plan D11). Cell values are strings; money stays a string.',
+    description:
+      'Five launch reports (B3.02 / spec §2.2). Cell values are strings; money stays a string (never a float).',
   })
 
 export const ImportRowResultSchema = z
