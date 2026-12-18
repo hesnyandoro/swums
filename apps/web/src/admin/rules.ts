@@ -1,4 +1,4 @@
-import type { BillingRunStatus } from '@swums/api-contract'
+import type { BillingRunStatus, BillingSettings } from '@swums/api-contract'
 import type { Locale } from '../i18n'
 import { NAIROBI_TIME_ZONE } from '../i18n'
 import type { BillingRunStepId } from '../ui'
@@ -169,6 +169,193 @@ export function paymentMatchBadge(
 
 export function showsConflict(reading: { exception_code: string }): boolean {
   return reading.exception_code === 'DUPLICATE'
+}
+
+/** Receipts still pending after 48 hours (spec §5.3 / B3.03 dashboard). */
+export const STALE_RECEIPT_HOURS = 48
+
+export function isOverdueReceipt(ageHours: number): boolean {
+  return Number.isFinite(ageHours) && ageHours >= STALE_RECEIPT_HOURS
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isUuid(value: string): boolean {
+  return UUID_RE.test(value.trim())
+}
+
+export function parseDialDigits(value: string): number | null {
+  if (!/^[1-9]$/.test(value.trim())) return null
+  return Number(value.trim())
+}
+
+/** Whole shillings, digits only, matching the billing-settings contract. */
+export function wholeShillings(value: string): string | null {
+  const trimmed = value.trim()
+  return /^(0|[1-9][0-9]*)$/.test(trimmed) ? trimmed : null
+}
+
+/**
+ * Ledger money as NUMERIC(14,2). Negative is a credit. Rejects a third decimal
+ * so the string never becomes a float on the way to the API.
+ */
+export function ledgerAmount(value: string): string | null {
+  const match = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]{1,2}))?$/.exec(value.trim())
+  if (!match) return null
+  const sign = match[1] ?? ''
+  const whole = match[2] ?? '0'
+  const fraction = (match[3] ?? '').padEnd(2, '0')
+  if (sign === '-' && whole === '0' && fraction === '00') return '0.00'
+  return `${sign}${whole}.${fraction}`
+}
+
+export type VolumeIssue = 'empty' | 'decimal' | 'whole' | 'precision'
+
+/**
+ * D5: staff-entered dials are NUMERIC(12,3) — at most three decimal places
+ * and at most nine digits before the decimal point.
+ */
+export function parseStaffVolume(value: string): { ok: true; value: string } | { ok: false; issue: VolumeIssue } {
+  const trimmed = value.trim()
+  if (!trimmed) return { ok: false, issue: 'empty' }
+  if (/\.\d{4,}/.test(trimmed)) return { ok: false, issue: 'decimal' }
+  if (!/^(0|[1-9][0-9]*)(\.[0-9]{1,3})?$/.test(trimmed)) return { ok: false, issue: 'precision' }
+  const whole = trimmed.split('.')[0] ?? ''
+  if (whole.length > 9) return { ok: false, issue: 'whole' }
+  const formatted = formatVolumeM3(trimmed)
+  if (!formatted) return { ok: false, issue: 'precision' }
+  return { ok: true, value: formatted }
+}
+
+export interface CsvVolumeIssue {
+  row: number
+  value: string
+}
+
+/** Quote-aware CSV split so an address comma does not shift opening_reading_m3. */
+function parseCsv(csv: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = []
+  let cell = ''
+  let quoted = false
+  const text = csv.replace(/^\uFEFF/, '')
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index]
+    if (quoted) {
+      if (char === '"') {
+        if (text[index + 1] === '"') {
+          cell += '"'
+          index += 1
+        } else {
+          quoted = false
+        }
+      } else {
+        cell += char
+      }
+      continue
+    }
+    if (char === '"') {
+      quoted = true
+      continue
+    }
+    if (char === ',') {
+      row.push(cell)
+      cell = ''
+      continue
+    }
+    if (char === '\n' || char === '\r') {
+      if (char === '\r' && text[index + 1] === '\n') index += 1
+      row.push(cell)
+      if (row.some((item) => item.trim() !== '')) rows.push(row)
+      row = []
+      cell = ''
+      continue
+    }
+    cell += char ?? ''
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell)
+    if (row.some((item) => item.trim() !== '')) rows.push(row)
+  }
+  return rows
+}
+
+/** Local D5 check before the dry-run. The server preview remains the authority. */
+export function csvOpeningReadingIssues(csv: string): { missingHeader: boolean; issues: CsvVolumeIssue[] } {
+  const rows = parseCsv(csv)
+  const header = rows[0]?.map((cell) => cell.trim().toLowerCase()) ?? []
+  const column = header.indexOf('opening_reading_m3')
+  if (column < 0) return { missingHeader: true, issues: [] }
+  const issues: CsvVolumeIssue[] = []
+  rows.slice(1).forEach((cells, index) => {
+    const value = (cells[column] ?? '').trim()
+    if (!value) return
+    if (!parseStaffVolume(value).ok) issues.push({ row: index + 1, value })
+  })
+  return { missingHeader: false, issues }
+}
+
+export function canConfirmImport(
+  preview: { error_count: number; valid_count: number } | null,
+  csvMatchesPreview: boolean,
+): boolean {
+  if (!preview || !csvMatchesPreview) return false
+  return preview.error_count === 0 && preview.valid_count > 0
+}
+
+/**
+ * A new billing-settings row. The id of the current version is never sent
+ * back, so the API inserts an effective-dated copy instead of editing history.
+ */
+export function nextBillingSettings(
+  current: BillingSettings,
+  edits: { effective_from: string; late_fee_kes: string; due_day: string },
+): Omit<BillingSettings, 'id'> | null {
+  if (!isIsoDate(edits.effective_from)) return null
+  const lateFee = wholeShillings(edits.late_fee_kes)
+  if (!lateFee) return null
+  const due = Number(edits.due_day.trim())
+  if (!Number.isInteger(due) || due < 1 || due > 28) return null
+  return {
+    effective_from: edits.effective_from,
+    late_fee_kes: lateFee,
+    deposit_kes: current.deposit_kes,
+    reconnection_fee_kes: current.reconnection_fee_kes,
+    vat_enabled: current.vat_enabled,
+    vat_rate: current.vat_rate,
+    due_day: due,
+    proof_days_before_due: current.proof_days_before_due,
+    reminder_days: [...current.reminder_days],
+    late_fee_day: current.late_fee_day,
+    late_fee_block_alert_days: current.late_fee_block_alert_days,
+  }
+}
+
+export function tariffPublishDecision(input: {
+  adminCount: number
+  draftedBy: string | null
+  currentEmail: string
+  status: string
+}): { visible: boolean; allowed: boolean; mode: 'single' | 'multi' | 'unknown' } {
+  if (input.status !== 'DRAFT') return { visible: false, allowed: false, mode: 'single' }
+  if (!input.draftedBy) {
+    return { visible: true, allowed: true, mode: input.adminCount <= 1 ? 'single' : 'unknown' }
+  }
+  const decision = approvalDecision({
+    adminCount: input.adminCount,
+    initiatedBy: input.draftedBy,
+    currentEmail: input.currentEmail,
+  })
+  return { visible: true, allowed: decision.allowed, mode: decision.mode }
+}
+
+/** Approve is blocked for the requester when more than one admin exists. Reject stays available. */
+export function canApproveRequest(input: { adminCount: number; requestedBy: string; currentEmail: string }): boolean {
+  return approvalDecision({
+    adminCount: input.adminCount,
+    initiatedBy: input.requestedBy,
+    currentEmail: input.currentEmail,
+  }).allowed
 }
 
 export function noticeBadge(notice: {

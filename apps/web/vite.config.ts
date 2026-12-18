@@ -64,6 +64,14 @@ export default defineConfig({
     }),
   ],
   build: {
+    // Route chunks stay out of the entry. The preload map of those later
+    // screens was large enough to push the admin shell over its gzip budget.
+    // HTML modulepreload links for the shell itself are unchanged.
+    modulePreload: {
+      resolveDependencies(_filename, deps, { hostType }) {
+        return hostType === 'html' ? deps : []
+      },
+    },
     rollupOptions: {
       input: {
         portal: resolve(root, 'index.html'),

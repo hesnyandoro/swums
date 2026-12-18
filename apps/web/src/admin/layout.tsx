@@ -7,11 +7,19 @@ import type { AdminKey } from './copy'
 import { useAdminText } from './text'
 
 const LINKS: readonly { to: string; label: AdminKey; end?: boolean }[] = [
+  { to: '/dashboard', label: 'nav.dashboard' },
   { to: '/', label: 'nav.billing', end: true },
+  { to: '/customers', label: 'nav.customers' },
+  { to: '/meters', label: 'nav.meters' },
   { to: '/readings', label: 'nav.readings' },
+  { to: '/tariffs', label: 'nav.tariffs' },
+  { to: '/approvals', label: 'nav.approvals' },
+  { to: '/corrections', label: 'nav.corrections' },
   { to: '/reconciliation', label: 'nav.reconciliation' },
   { to: '/notifications', label: 'nav.notifications' },
   { to: '/reports', label: 'nav.reports' },
+  { to: '/dead-letters', label: 'nav.letters' },
+  { to: '/import', label: 'nav.import' },
 ]
 
 export function AdminLayout() {
