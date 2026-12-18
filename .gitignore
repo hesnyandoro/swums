@@ -9,3 +9,4 @@ coverage/
 .dev.vars
 .netlify
 .DS_Store
+artifacts/

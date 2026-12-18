@@ -11,5 +11,11 @@
     "types": ["node"],
     "lib": ["ES2022"]
   },
-  "include": ["scripts/**/*.ts", "db/seed/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
+  "include": [
+    "scripts/**/*.ts",
+    "db/seed/**/*.ts",
+    "tests/**/*.ts",
+    "load-tests/**/*.js",
+    "vitest.config.ts"
+  ]
 }
