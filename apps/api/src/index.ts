@@ -52,6 +52,7 @@ import {
   type SmsOutboxMessage,
 } from './modules/notifications'
 import { isDailyCron, runDailyOpsJobs } from './modules/ops'
+import { adminAccountImportImplementations } from './routes/admin-account-import'
 import { adminBillingRunImplementations } from './routes/admin-billing-runs'
 import { adminCorrectionImplementations } from './routes/admin-corrections'
 import { adminLateFeeImplementations } from './routes/admin-late-fees'
@@ -72,6 +73,7 @@ export {
   deadLetterImplementations,
   adminPaymentImplementations,
   adminCorrectionImplementations,
+  adminAccountImportImplementations,
   adminBillingRunImplementations,
   adminLateFeeImplementations,
   adminNotificationImplementations,
@@ -238,6 +240,9 @@ export function createApp(options: CreateAppOptions = {}) {
     )
     app.use('/admin/invoices', requirePermission('billing:run'))
     app.use('/admin/invoices/*', requirePermission('billing:run'))
+    // B3.04: estate account import (preview / confirm / template) — ADMIN customers:write.
+    app.use('/admin/imports/accounts', requirePermission('customers:write'))
+    app.use('/admin/imports/accounts/*', requirePermission('customers:write'))
     // B3.02: five launch reports + CSV.
     app.use('/admin/reports', requirePermission('reports:read'))
     app.use('/admin/reports/*', requirePermission('reports:read'))
@@ -259,6 +264,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...adminLateFeeImplementations,
       ...adminNotificationImplementations,
       ...adminStatementImplementations,
+      ...adminAccountImportImplementations,
       ...stkPushImplementations,
       ...readingsImplementations,
       // B2.05: Supabase Auth hooks (Send SMS, Before User Created, Custom Access Token).

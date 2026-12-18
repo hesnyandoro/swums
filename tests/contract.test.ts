@@ -21,6 +21,7 @@ import {
 import { authHookImplementations } from '../apps/api/src/modules/auth'
 import { dlrImplementations } from '../apps/api/src/modules/notifications'
 import { callbackImplementations } from '../apps/api/src/modules/payments'
+import { adminAccountImportImplementations } from '../apps/api/src/routes/admin-account-import'
 import { adminBillingRunImplementations } from '../apps/api/src/routes/admin-billing-runs'
 import { adminCorrectionImplementations } from '../apps/api/src/routes/admin-corrections'
 import { adminLateFeeImplementations } from '../apps/api/src/routes/admin-late-fees'
@@ -47,6 +48,7 @@ const landedImplementations = [
   ...adminCorrectionImplementations,
   ...adminNotificationImplementations,
   ...adminStatementImplementations,
+  ...adminAccountImportImplementations,
   ...stkPushImplementations,
   ...readingsImplementations,
   ...adminBillingRunImplementations,
@@ -143,6 +145,9 @@ describe('501 stubs for unimplemented routes', () => {
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getSignedLinkPage')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getSignedLinkBalance')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('getSignedLinkPdf')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('getAccountImportTemplate')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('previewAccountImport')
+    expect(unimplemented.map((route) => route.operationId)).not.toContain('confirmAccountImport')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('runLateFeeJob')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('listLateFees')
     expect(unimplemented.map((route) => route.operationId)).not.toContain('setInvoiceNoLateFee')
@@ -158,15 +163,12 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /admin/customers (B3.03)",
         "GET /admin/customers/{id} (B3.03)",
         "GET /admin/dashboard (B3.03)",
-        "GET /admin/imports/accounts/template (B3.04)",
         "GET /admin/meters (B3.03)",
         "GET /admin/tariffs (B3.03)",
         "GET /admin/tariffs/{id} (B3.03)",
         "POST /admin/accounts/{accountId}/meter-swaps (B3.03)",
         "POST /admin/approvals/{id}/decide (B3.03)",
         "POST /admin/customers/{id}/data-rights (B3.03)",
-        "POST /admin/imports/accounts/confirm (B3.04)",
-        "POST /admin/imports/accounts/preview (B3.04)",
         "POST /admin/tariffs/{id}/publish (B3.03)",
         "PUT /admin/billing-settings (B3.03)",
       ]
