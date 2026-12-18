@@ -127,6 +127,14 @@ const en = {
   'notify.channel.MANUAL': 'Manual',
   'notify.empty': 'No notices yet',
   'notify.csv': 'notifications.csv',
+  'nav.dashboard': 'Dashboard',
+  'nav.customers': 'Customers',
+  'nav.meters': 'Meters',
+  'nav.tariffs': 'Tariffs',
+  'nav.approvals': 'Approvals',
+  'nav.corrections': 'Corrections',
+  'nav.letters': 'Dead letters',
+  'nav.import': 'Import accounts',
 } as const
 
 const sw: { [K in keyof typeof en]: string } = {
@@ -258,6 +266,14 @@ const sw: { [K in keyof typeof en]: string } = {
   'notify.channel.MANUAL': 'Mkono',
   'notify.empty': 'Hakuna arifa bado',
   'notify.csv': 'arifa.csv',
+  'nav.dashboard': 'Dashibodi',
+  'nav.customers': 'Wateja',
+  'nav.meters': 'Mita',
+  'nav.tariffs': 'Ushuru',
+  'nav.approvals': 'Idhini',
+  'nav.corrections': 'Marekebisho',
+  'nav.letters': 'Barua zilizokwama',
+  'nav.import': 'Ingiza akaunti',
 }
 
 export const adminCopy = { 'en-KE': en, 'sw-KE': sw }

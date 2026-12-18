@@ -4,9 +4,17 @@ import { AdminLayout } from './layout'
 import { useAdminText } from './text'
 
 const BillingRunPage = lazy(() => import('./screens/billing-run'))
+const DashboardPage = lazy(() => import('./screens/dashboard'))
+const CustomersPage = lazy(() => import('./screens/customers'))
+const MetersPage = lazy(() => import('./screens/meters'))
 const ReadingsPage = lazy(() => import('./screens/readings'))
+const TariffsPage = lazy(() => import('./screens/tariffs'))
+const ApprovalsPage = lazy(() => import('./screens/approvals'))
+const CorrectionsPage = lazy(() => import('./screens/corrections'))
 const ReconciliationPage = lazy(() => import('./screens/reconciliation'))
 const NotificationsPage = lazy(() => import('./screens/notifications'))
+const DeadLettersPage = lazy(() => import('./screens/dead-letters'))
+const AccountImportPage = lazy(() => import('./screens/account-import'))
 
 function ScreenFallback() {
   const t = useAdminText()
@@ -32,9 +40,17 @@ export const adminRoutes = [
     element: <AdminLayout />,
     children: [
       { index: true, element: <Screen><BillingRunPage /></Screen> },
+      { path: 'dashboard', element: <Screen><DashboardPage /></Screen> },
+      { path: 'customers', element: <Screen><CustomersPage /></Screen> },
+      { path: 'meters', element: <Screen><MetersPage /></Screen> },
       { path: 'readings', element: <Screen><ReadingsPage /></Screen> },
+      { path: 'tariffs', element: <Screen><TariffsPage /></Screen> },
+      { path: 'approvals', element: <Screen><ApprovalsPage /></Screen> },
+      { path: 'corrections', element: <Screen><CorrectionsPage /></Screen> },
       { path: 'reconciliation', element: <Screen><ReconciliationPage /></Screen> },
       { path: 'notifications', element: <Screen><NotificationsPage /></Screen> },
+      { path: 'dead-letters', element: <Screen><DeadLettersPage /></Screen> },
+      { path: 'import', element: <Screen><AccountImportPage /></Screen> },
     ],
   },
 ] satisfies RouteObject[]

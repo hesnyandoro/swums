@@ -1,6 +1,7 @@
 import type {
   BillingRun,
   BillingRunStatus,
+  Dashboard,
   Notification,
   Payment,
   Reading,
@@ -33,10 +34,6 @@ export interface StaffMe {
   kind: 'staff'
   email: string
   role: string
-}
-
-export interface StaffDashboard {
-  last_heartbeat_at: string | null
 }
 
 export interface StatementImport {
@@ -96,7 +93,7 @@ export async function getAdminMe(): Promise<StaffMe> {
   return readJson(await api.admin.me.$get())
 }
 
-export async function getAdminDashboard(): Promise<StaffDashboard> {
+export async function getAdminDashboard(): Promise<Dashboard> {
   return readJson(await api.admin.dashboard.$get())
 }
 
