@@ -57,8 +57,11 @@ async function submitAccount() {
   fireEvent.click(screen.getByRole('button', { name: 'Link account' }))
 }
 
-describe('account linking', () => {
-  it('INV-16 signs out other sessions before the link call, then refreshes', async () => {
+const LINKED_AT = '2027-01-14T09:00:00.512+03:00'
+const FRESH_IAT = Math.floor(Date.parse(LINKED_AT) / 1000)
+
+describe('§11 test 14 account linking UI', () => {
+  it('INV-16 signs out other sessions before the link call, then refreshes a fresh iat', async () => {
     const calls: string[] = []
     installMe(calls)
     const auth = createMockCustomerAuth({
@@ -67,7 +70,7 @@ describe('account linking', () => {
       },
       refreshSession: async (session) => {
         calls.push('refresh')
-        return { ...session, accessToken: `${session.accessToken}.r`, issuedAt: session.issuedAt + 1 }
+        return { ...session, accessToken: `${session.accessToken}.r`, issuedAt: FRESH_IAT }
       },
     })
     renderPortal({ auth, initialSession: residentSession() })
@@ -88,5 +91,38 @@ describe('account linking', () => {
     await submitAccount()
     await waitFor(() => expect(screen.getByText(/couldn't sign out your other sessions/i)).toBeInTheDocument())
     expect(calls).toEqual(['signOut:others', 'signOut:others', 'signOut:others'])
+    expect(calls).not.toContain('link')
+  })
+
+  it('INV-16 drops a refreshed token whose iat is still below floor(linked_at) - 2', async () => {
+    const calls: string[] = []
+    let dashboards = 0
+    installMe(calls)
+    server.use(
+      http.get(`${apiBaseUrl}/portal/accounts/:accountId/dashboard`, () => {
+        dashboards += 1
+        return HttpResponse.json({
+          account_id: accountExample.id,
+          balance: '3370.00',
+          last_payment: null,
+          usage: [],
+        })
+      }),
+    )
+    const auth = createMockCustomerAuth({
+      signOut: async (options) => {
+        calls.push(`signOut:${options.scope}`)
+      },
+      refreshSession: async (session) => {
+        calls.push('refresh')
+        return session
+      },
+    })
+    renderPortal({ auth, initialSession: residentSession() })
+    await submitAccount()
+    await waitFor(() => expect(screen.getByText(/this session is out of date/i)).toBeInTheDocument())
+    expect(calls).toEqual(['signOut:others', 'link', 'refresh', 'refresh', 'refresh'])
+    expect(dashboards).toBe(0)
+    expect(screen.queryByText('KSh 3,370')).not.toBeInTheDocument()
   })
 })

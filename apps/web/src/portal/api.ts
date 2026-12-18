@@ -73,6 +73,20 @@ export async function linkPortalAccount(token: string, accountNumber: string): P
   return response.json() as Promise<PortalMe>
 }
 
+/** D7: every account owned by the linked customer, for the switcher. */
+export async function listPortalAccounts(token: string): Promise<Account[]> {
+  const response = await api.portal.accounts.$get({}, auth(token))
+  if (!response.ok) throw await asError(response)
+  return response.json() as Promise<Account[]>
+}
+
+/** INV-16: sets unlinked_at. The Auth user stays. The old bearer then fails. */
+export async function unlinkPortalAccount(token: string): Promise<{ unlinked: boolean }> {
+  const response = await api.portal.unlink.$post({}, auth(token))
+  if (!response.ok) throw await asError(response)
+  return response.json() as Promise<{ unlinked: boolean }>
+}
+
 export async function getPortalDashboard(token: string, accountId: string): Promise<PortalDashboard> {
   const response = await api.portal.accounts[':accountId'].dashboard.$get({ param: { accountId } }, auth(token))
   if (!response.ok) throw await asError(response)

@@ -7,7 +7,8 @@ import { NumericInput } from '../../ui/numeric-input'
 import { ErrorState, LoadingState } from '../../ui/states'
 import { StatusBadge } from '../../ui/status-badge'
 import { TextInput } from '../../ui/text-input'
-import { createStkPush } from '../api'
+import { createStkPush, PortalApiError } from '../api'
+import { isForeignAccount } from '../access'
 import { BalanceFigure } from '../balance'
 import { usePortalCopy } from '../copy'
 import { useDashboard, useIntent, usePortalAccount } from '../data'
@@ -30,7 +31,7 @@ function PayForm() {
   const online = useOnline()
   const navigate = useNavigate()
   const { session } = usePortal()
-  const { me, selected, setAccountId, customer } = usePortalAccount()
+  const { accounts, selected, setAccountId, customer, pending: accountsPending } = usePortalAccount()
   const dashboard = useDashboard(selected?.id ?? null)
   const [amount, setAmount] = useState('')
   const [phone, setPhone] = useState(() => (session ? formatLocalPhone(session.phoneE164) : ''))
@@ -57,9 +58,14 @@ function PayForm() {
     )
   }
   if (!session) return null
-  if (me.isPending || dashboard.isPending) return <LoadingState />
-  if (me.isError || !customer || !selected || dashboard.isError || !dashboard.data) {
-    return <ErrorState onRetry={() => void dashboard.refetch()} />
+  if (accountsPending || dashboard.isPending) return <LoadingState />
+  if (!customer || !selected || dashboard.isError || !dashboard.data) {
+    return (
+      <ErrorState
+        message={isForeignAccount(dashboard.error) ? t('accountUnavailable') : undefined}
+        onRetry={() => void dashboard.refetch()}
+      />
+    )
   }
 
   const payable = payableWholeShillings(dashboard.data.balance)
@@ -81,10 +87,10 @@ function PayForm() {
         phone: normalized,
       })
       navigate(`/pay/${intent.id}`, { state: { phone: normalized } })
-    } catch {
+    } catch (caught) {
       lock.current = false
       setPending(false)
-      setAmountError(t('payFailed'))
+      setAmountError(caught instanceof PortalApiError && caught.code === 'RATE_LIMITED' ? t('payRateLimited') : t('payFailed'))
     }
   }
 
@@ -106,7 +112,7 @@ function PayForm() {
         }
       >
         <AccountSwitcher
-          accounts={me.data?.accounts ?? []}
+          accounts={accounts}
           selected={selected}
           customerName={customer.name}
           onSelect={setAccountId}

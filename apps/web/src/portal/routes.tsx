@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
 import { LoadingState } from '../ui/states'
-import { createMockCustomerAuth, type CustomerAuthClient, type PortalSession } from './auth'
+import { createBrowserCustomerAuth, createMockCustomerAuth, type CustomerAuthClient, type PortalSession } from './auth'
+import { readPortalSession } from './session-store'
 import { PortalProvider } from './session'
 
 const HomeScreen = lazy(() => import('./screens/home'))
@@ -15,12 +16,14 @@ const AccountScreen = lazy(() => import('./screens/account'))
 function PortalRoot({
   auth,
   initialSession,
+  persistSession,
 }: {
   auth: CustomerAuthClient
   initialSession: PortalSession | null
+  persistSession: boolean
 }) {
   return (
-    <PortalProvider auth={auth} initialSession={initialSession}>
+    <PortalProvider auth={auth} initialSession={initialSession} persistSession={persistSession}>
       <Suspense fallback={<LoadingState />}>
         <Outlet />
       </Suspense>
@@ -31,13 +34,15 @@ function PortalRoot({
 export function portalRouteObjects(options?: {
   auth?: CustomerAuthClient
   initialSession?: PortalSession | null
+  persistSession?: boolean
 }): RouteObject[] {
   const auth = options?.auth ?? createMockCustomerAuth()
   const initialSession = options?.initialSession ?? null
+  const persistSession = options?.persistSession ?? false
   return [
     {
       path: '/',
-      element: <PortalRoot auth={auth} initialSession={initialSession} />,
+      element: <PortalRoot auth={auth} initialSession={initialSession} persistSession={persistSession} />,
       children: [
         { index: true, element: <HomeScreen /> },
         {
@@ -56,8 +61,12 @@ export function portalRouteObjects(options?: {
   ]
 }
 
-const browserAuth = createMockCustomerAuth()
+const browserAuth = createBrowserCustomerAuth()
 
-export const portalRoutes = portalRouteObjects({ auth: browserAuth })
+export const portalRoutes = portalRouteObjects({
+  auth: browserAuth,
+  initialSession: readPortalSession(),
+  persistSession: true,
+})
 
 export const portalRouter = createBrowserRouter(portalRoutes)

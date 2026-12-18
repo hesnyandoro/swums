@@ -327,6 +327,47 @@ describe.skipIf(!baseUrl)('B3.01 portal APIs (INV-16, INV-17, D6, D7)', () => {
     expect(Number(rows.rows[0]?.count)).toBeGreaterThanOrEqual(2)
   })
 
+  it('INV-16: POST /portal/unlink revokes the old bearer and keeps the subject row', async () => {
+    const harness = await buildApp()
+    const token = await harness.bundle.customerAuth.mintToken({
+      subject: SUBJECT,
+      verified_phone: PHONE_A,
+      iat: FLOOR_LINKED,
+    })
+    const linked = await harness.request('/portal/link', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ account_number: accountA1Number }),
+    })
+    expect(linked.status).toBe(200)
+
+    const unlinked = await harness.request('/portal/unlink', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    })
+    expect(unlinked.status).toBe(200)
+    expect(await unlinked.json()).toEqual({ unlinked: true })
+
+    const after = await harness.request('/portal/me', {
+      headers: { authorization: `Bearer ${token}` },
+    })
+    expect(after.status).toBe(403)
+    expect(await after.json()).toEqual({
+      error: { code: 'NOT_LINKED', message: 'No active customer link for this sign-in' },
+    })
+
+    const row = await appDb.query<{ subject: string; unlinked_at: Date | null }>(
+      `SELECT subject, unlinked_at FROM customer_identities WHERE subject = $1`,
+      [SUBJECT],
+    )
+    expect(row.rows).toHaveLength(1)
+    expect(row.rows[0]?.subject).toBe(SUBJECT)
+    expect(row.rows[0]?.unlinked_at).not.toBeNull()
+  })
+
   it('INV-16: phone mismatch on link is rejected; rate-limit + audit log recorded', async () => {
     const harness = await buildApp()
     const wrongPhoneToken = await harness.bundle.customerAuth.mintToken({
