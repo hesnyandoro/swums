@@ -185,3 +185,6 @@ export type StaffRole = z.infer<typeof StaffRoleSchema>
 export type LateFeeGate = z.infer<typeof LateFeeGateSchema>
 export type LateFeeJobOutcome = z.infer<typeof LateFeeJobOutcomeSchema>
 export type LateFeeStatus = z.infer<typeof LateFeeStatusSchema>
+export type ApprovalStatus = z.infer<typeof ApprovalStatusSchema>
+export type ApprovalKind = z.infer<typeof ApprovalKindSchema>
+export type DataRightsKind = z.infer<typeof DataRightsKindSchema>

@@ -4,6 +4,7 @@ import {
   BooleanQuerySchema,
   DateRangeQuerySchema,
   DateSchema,
+  PhoneSchema,
   PageQuerySchema,
   ReasonSchema,
   TimestampSchema,
@@ -44,6 +45,7 @@ import {
   BillingRunItemSchema,
   BillingRunSchema,
   BillingSettingsSchema,
+  Customer360Schema,
   CustomerSchema,
   DashboardSchema,
   DeadLetterSchema,
@@ -59,7 +61,6 @@ import {
   NotificationSchema,
   PaymentCorrectionSchema,
   PaymentSchema,
-  PropertySchema,
   ReadingSchema,
   ReconciliationSchema,
   ReportSchema,
@@ -101,7 +102,13 @@ const settingsExample = {
 }
 
 const dashboardExample = {
-  late_fee_block: { blocked: false, gates: [], last_run_at: '2027-01-16T09:00:00+03:00' },
+  late_fee_block: {
+    blocked: false,
+    gates: [],
+    last_run_at: '2027-01-16T09:00:00+03:00',
+    last_outcome: 'APPLIED' as const,
+    force_run_available: true,
+  },
   stale_receipts: [],
   open_dead_letters: 0,
   undismissed_unmatched: 1,
@@ -120,6 +127,30 @@ const accountDetailExample = {
     geo: { lat: -1.36, lng: 36.93 },
   },
   current_meter: meterExample,
+}
+
+const customer360Example = {
+  ...customerExample,
+  accounts: [accountExample],
+  properties: [accountDetailExample.property],
+  notifications: [notificationExample],
+  meters: [{ ...meterExample, account_id: ids.account, from_date: '2026-11-10', to_date: null }],
+  recent_readings: [readingExample],
+  invoices: [invoiceSummaryExample],
+  payments: [paymentExample],
+  account_balances: [{ account_id: ids.account, account_number: 'H12', balance: '3370.00' }],
+  audit_entries: [
+    {
+      id: '1',
+      occurred_at: '2027-01-14T11:00:00+03:00',
+      actor_kind: 'STAFF' as const,
+      actor: staffEmail,
+      action: 'customer.update',
+      entity_type: 'customer',
+      entity_id: ids.customer,
+      reason: null,
+    },
+  ],
 }
 
 const statementExample = {
@@ -305,28 +336,70 @@ export const getCustomerRoute = createRoute({
   method: 'get',
   path: '/admin/customers/{id}',
   operationId: 'getCustomer',
-  summary: 'Customer 360: details, properties, accounts and communication logs.',
+  summary: 'Customer 360: profile, accounts, meters, readings, balance, invoices, payments, notices and audit.',
   tags,
   'x-swums-owner': 'B3.03',
   security: security.staff,
   request: { params: IdParams },
   responses: responses(
-    {
-      200: json(
-        CustomerSchema.extend({
-          accounts: z.array(AccountSchema),
-          properties: z.array(PropertySchema),
-          notifications: z.array(NotificationSchema),
-        }).openapi('Customer360'),
-        'Customer 360.',
-        {
-          ...customerExample,
-          accounts: [accountExample],
-          properties: [accountDetailExample.property],
-          notifications: [notificationExample],
-        },
-      ),
-    },
+    { 200: json(Customer360Schema, 'Customer 360.', customer360Example) },
+    notFound,
+    staffErrors,
+  ),
+})
+
+export const createCustomerRoute = createRoute({
+  method: 'post',
+  path: '/admin/customers',
+  operationId: 'createCustomer',
+  summary: 'Create a customer record (admin-entered; phones gate resident sign-up).',
+  tags,
+  'x-swums-owner': 'B3.03',
+  security: security.staff,
+  request: {
+    body: jsonBody(
+      z
+        .object({
+          name: z.string().min(1),
+          phone: z.union([PhoneSchema, z.null()]).optional(),
+          email: z.email().nullable().optional(),
+          status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
+        })
+        .openapi('CreateCustomerBody'),
+      { name: 'Test Resident B', phone: '+254700000002', email: null },
+    ),
+  },
+  responses: responses(
+    { 201: json(CustomerSchema, 'Created.', { ...customerExample, id: ids.customer2, name: 'Test Resident B', phone: '+254700000002', email: null }) },
+    conflict('Phone or e-mail already in use.'),
+    staffErrors,
+  ),
+})
+
+export const updateCustomerRoute = createRoute({
+  method: 'patch',
+  path: '/admin/customers/{id}',
+  operationId: 'updateCustomer',
+  summary: 'Update customer profile fields (audited).',
+  tags,
+  'x-swums-owner': 'B3.03',
+  security: security.staff,
+  request: {
+    params: IdParams,
+    body: jsonBody(
+      z
+        .object({
+          name: z.string().min(1).optional(),
+          phone: z.union([PhoneSchema, z.null()]).optional(),
+          email: z.email().nullable().optional(),
+          status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
+        })
+        .openapi('UpdateCustomerBody'),
+      { name: 'Test Resident A (updated)' },
+    ),
+  },
+  responses: responses(
+    { 200: json(CustomerSchema, 'Updated.', { ...customerExample, name: 'Test Resident A (updated)' }) },
     notFound,
     staffErrors,
   ),
@@ -356,7 +429,14 @@ export const createCustomerDataRightsRoute = createRoute({
   responses: responses(
     {
       202: json(
-        z.object({ request_id: UuidSchema, kind: DataRightsKindSchema }).openapi('DataRightsAccepted'),
+        z
+          .object({
+            request_id: UuidSchema,
+            kind: DataRightsKindSchema,
+            /** Present for ACCESS: structured personal-data bundle (Kenya DPA §9.4). */
+            export: z.record(z.string(), z.unknown()).optional(),
+          })
+          .openapi('DataRightsAccepted'),
         'Accepted.',
         { request_id: 'f8000000-0000-4000-8000-000000000001', kind: 'ACCESS' },
       ),
@@ -381,6 +461,51 @@ export const listAccountsRoute = createRoute({
   },
   responses: responses(
     { 200: json(pageOf(AccountSchema, 'AccountPage'), 'Accounts.', { items: [accountExample], next_cursor: null }) },
+    staffErrors,
+  ),
+})
+
+export const createAccountRoute = createRoute({
+  method: 'post',
+  path: '/admin/accounts',
+  operationId: 'createAccount',
+  summary: 'Create an account on an existing or new property.',
+  tags,
+  'x-swums-owner': 'B3.03',
+  security: security.staff,
+  request: {
+    body: jsonBody(
+      z
+        .object({
+          account_number: z.string().min(1).max(20),
+          customer_id: UuidSchema,
+          property_id: UuidSchema.optional(),
+          property: z
+            .object({
+              address: z.string().min(1),
+              lr_number: z.string().nullable().optional(),
+              geo: z.object({ lat: z.number(), lng: z.number() }).nullable().optional(),
+            })
+            .optional(),
+          tariff_category: z.enum(['DOMESTIC', 'MULTI_DWELLING', 'COMMERCIAL', 'INSTITUTION']).optional(),
+          opened_on: DateSchema,
+          opening_balance_date: DateSchema.nullable().optional(),
+        })
+        .openapi('CreateAccountBody'),
+      {
+        account_number: 'H13',
+        customer_id: ids.customer,
+        property: { address: 'House H13, Example Estate, Syokimau', lr_number: null, geo: null },
+        tariff_category: 'DOMESTIC',
+        opened_on: '2026-11-10',
+        opening_balance_date: '2026-11-10',
+      },
+    ),
+  },
+  responses: responses(
+    { 201: json(AccountDetailSchema, 'Created.', accountDetailExample) },
+    notFound,
+    conflict('Account number already exists.'),
     staffErrors,
   ),
 })
@@ -431,6 +556,94 @@ export const listMetersRoute = createRoute({
   request: { query: PageQuerySchema.extend({ status: z.enum(['INSTALLED', 'FAULTY', 'REMOVED']).optional() }) },
   responses: responses(
     { 200: json(pageOf(MeterSchema, 'MeterPage'), 'Meters.', { items: [meterExample], next_cursor: null }) },
+    staffErrors,
+  ),
+})
+
+export const createMeterRoute = createRoute({
+  method: 'post',
+  path: '/admin/meters',
+  operationId: 'createMeter',
+  summary: 'Register a meter (INSTALLED) on a property.',
+  tags,
+  'x-swums-owner': 'B3.03',
+  security: security.staff,
+  request: {
+    body: jsonBody(
+      z
+        .object({
+          serial_number: z.string().min(1),
+          make: z.string().nullable().optional(),
+          model: z.string().nullable().optional(),
+          installation_date: DateSchema,
+          property_id: UuidSchema,
+          dial_digits: z.number().int().min(1).max(9),
+          initial_reading_m3: VolumeM3Schema,
+        })
+        .openapi('CreateMeterBody'),
+      {
+        serial_number: 'SYN-MTR-0002',
+        make: 'Example',
+        model: 'M100',
+        installation_date: '2026-12-10',
+        property_id: ids.property,
+        dial_digits: 5,
+        initial_reading_m3: '0.000',
+      },
+    ),
+  },
+  responses: responses(
+    { 201: json(MeterSchema, 'Created.', { ...meterExample, id: ids.meter2, serial_number: 'SYN-MTR-0002' }) },
+    notFound,
+    conflict('Serial number already exists.'),
+    staffErrors,
+  ),
+})
+
+export const assignMeterRoute = createRoute({
+  method: 'post',
+  path: '/admin/accounts/{accountId}/meters/assign',
+  operationId: 'assignMeter',
+  summary: 'Open a meter assignment on an account (no prior open assignment).',
+  tags,
+  'x-swums-owner': 'B3.03',
+  security: security.staff,
+  request: {
+    params: AccountParams,
+    body: jsonBody(
+      z
+        .object({
+          meter_id: UuidSchema,
+          from_date: DateSchema,
+        })
+        .openapi('AssignMeterBody'),
+      { meter_id: ids.meter, from_date: '2026-11-10' },
+    ),
+  },
+  responses: responses(
+    {
+      201: json(
+        z
+          .object({
+            id: UuidSchema,
+            account_id: UuidSchema,
+            meter_id: UuidSchema,
+            from_date: DateSchema,
+            to_date: DateSchema.nullable(),
+          })
+          .openapi('MeterAssignment'),
+        'Assigned.',
+        {
+          id: 'f9000000-0000-4000-8000-000000000001',
+          account_id: ids.account,
+          meter_id: ids.meter,
+          from_date: '2026-11-10',
+          to_date: null,
+        },
+      ),
+    },
+    notFound,
+    conflict('Account or meter already has an open assignment.'),
     staffErrors,
   ),
 })
@@ -1672,12 +1885,17 @@ export const adminRoutes = [
   getAdminMeRoute,
   getAdminDashboardRoute,
   listCustomersRoute,
+  createCustomerRoute,
   getCustomerRoute,
+  updateCustomerRoute,
   createCustomerDataRightsRoute,
   listAccountsRoute,
+  createAccountRoute,
   getAccountRoute,
   listAccountLedgerRoute,
   listMetersRoute,
+  createMeterRoute,
+  assignMeterRoute,
   createMeterSwapRoute,
   listAdminReadingsRoute,
   reviewReadingRoute,

@@ -1357,12 +1357,20 @@
                     ]
                   }
                 ]
+              },
+              "last_outcome": {
+                "$ref": "#/components/schemas/LateFeeJobOutcome"
+              },
+              "force_run_available": {
+                "type": "boolean"
               }
             },
             "required": [
               "blocked",
               "gates",
-              "last_run_at"
+              "last_run_at",
+              "last_outcome",
+              "force_run_available"
             ]
           },
           "stale_receipts": {
@@ -1381,13 +1389,18 @@
                 },
                 "created_at": {
                   "$ref": "#/components/schemas/Timestamp"
+                },
+                "age_hours": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               },
               "required": [
                 "notification_id",
                 "payment_id",
                 "account_number",
-                "created_at"
+                "created_at",
+                "age_hours"
               ]
             }
           },
@@ -1439,6 +1452,18 @@
           "RECONCILIATION_DIFFERENCE"
         ]
       },
+      "LateFeeJobOutcome": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "APPLIED",
+          "SKIPPED",
+          "FORCED",
+          null
+        ]
+      },
       "CustomerPage": {
         "type": "object",
         "properties": {
@@ -1458,6 +1483,42 @@
         "required": [
           "items",
           "next_cursor"
+        ]
+      },
+      "CreateCustomerBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Phone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "Customer360": {
@@ -1485,12 +1546,54 @@
                 "items": {
                   "$ref": "#/components/schemas/Notification"
                 }
+              },
+              "meters": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CustomerMeter"
+                }
+              },
+              "recent_readings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Reading"
+                }
+              },
+              "invoices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/InvoiceSummary"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              },
+              "account_balances": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AccountBalance"
+                }
+              },
+              "audit_entries": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AuditEntry"
+                }
               }
             },
             "required": [
               "accounts",
               "properties",
-              "notifications"
+              "notifications",
+              "meters",
+              "recent_readings",
+              "invoices",
+              "payments",
+              "account_balances",
+              "audit_entries"
             ]
           }
         ]
@@ -1689,6 +1792,329 @@
           null
         ]
       },
+      "CustomerMeter": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Meter"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "account_id": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Uuid"
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                ]
+              },
+              "from_date": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Date"
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                ]
+              },
+              "to_date": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Date"
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "account_id",
+              "from_date",
+              "to_date"
+            ]
+          }
+        ]
+      },
+      "MeterStatus": {
+        "type": "string",
+        "enum": [
+          "INSTALLED",
+          "FAULTY",
+          "REMOVED"
+        ]
+      },
+      "Meter": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "serial_number": {
+            "type": "string",
+            "minLength": 1
+          },
+          "make": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installation_date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "property_id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "dial_digits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "initial_reading_m3": {
+            "$ref": "#/components/schemas/VolumeM3"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MeterStatus"
+          }
+        },
+        "required": [
+          "id",
+          "serial_number",
+          "make",
+          "model",
+          "installation_date",
+          "property_id",
+          "dial_digits",
+          "initial_reading_m3",
+          "status"
+        ]
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "account_id": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "amount_kes": {
+            "$ref": "#/components/schemas/WholeShillings"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "transaction_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bill_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Account reference as the payer typed it."
+          },
+          "paid_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "review_reason": {
+            "$ref": "#/components/schemas/PaymentReviewReason"
+          },
+          "entered_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dismissed_at": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "dismissed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dismiss_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "amount_kes",
+          "method",
+          "transaction_ref",
+          "bill_ref",
+          "paid_at",
+          "status",
+          "review_reason",
+          "entered_by",
+          "dismissed_at",
+          "dismissed_by",
+          "dismiss_reason"
+        ]
+      },
+      "PaymentReviewReason": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "INTENT_MISMATCH",
+          null
+        ]
+      },
+      "AccountBalance": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "account_number": {
+            "$ref": "#/components/schemas/AccountNumber"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/LedgerMoney"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_number",
+          "balance"
+        ]
+      },
+      "AuditEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "actor_kind": {
+            "type": "string",
+            "enum": [
+              "STAFF",
+              "CUSTOMER",
+              "SYSTEM"
+            ]
+          },
+          "actor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "entity_type": {
+            "type": "string"
+          },
+          "entity_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "actor_kind",
+          "actor",
+          "action",
+          "entity_type",
+          "entity_id",
+          "reason"
+        ]
+      },
+      "UpdateCustomerBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Phone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          }
+        }
+      },
       "DataRightsAccepted": {
         "type": "object",
         "properties": {
@@ -1697,6 +2123,10 @@
           },
           "kind": {
             "$ref": "#/components/schemas/DataRightsKind"
+          },
+          "export": {
+            "type": "object",
+            "additionalProperties": {}
           }
         },
         "required": [
@@ -1774,7 +2204,17 @@
                 "$ref": "#/components/schemas/Property"
               },
               "current_meter": {
-                "$ref": "#/components/schemas/Meter"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Meter"
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  }
+                ]
               }
             },
             "required": [
@@ -1786,67 +2226,86 @@
           }
         ]
       },
-      "Meter": {
-        "type": [
-          "object",
-          "null"
-        ],
+      "CreateAccountBody": {
+        "type": "object",
         "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Uuid"
-          },
-          "serial_number": {
+          "account_number": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 20
           },
-          "make": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "model": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "installation_date": {
-            "$ref": "#/components/schemas/Date"
+          "customer_id": {
+            "$ref": "#/components/schemas/Uuid"
           },
           "property_id": {
             "$ref": "#/components/schemas/Uuid"
           },
-          "dial_digits": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 12
+          "property": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lr_number": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "geo": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "lat",
+                  "lng"
+                ]
+              }
+            },
+            "required": [
+              "address"
+            ]
           },
-          "initial_reading_m3": {
-            "$ref": "#/components/schemas/VolumeM3"
+          "tariff_category": {
+            "type": "string",
+            "enum": [
+              "DOMESTIC",
+              "MULTI_DWELLING",
+              "COMMERCIAL",
+              "INSTITUTION"
+            ]
           },
-          "status": {
-            "$ref": "#/components/schemas/MeterStatus"
+          "opened_on": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "opening_balance_date": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
           }
         },
         "required": [
-          "id",
-          "serial_number",
-          "make",
-          "model",
-          "installation_date",
-          "property_id",
-          "dial_digits",
-          "initial_reading_m3",
-          "status"
-        ]
-      },
-      "MeterStatus": {
-        "type": "string",
-        "enum": [
-          "INSTALLED",
-          "FAULTY",
-          "REMOVED"
+          "account_number",
+          "customer_id",
+          "opened_on"
         ]
       },
       "LedgerEntryPage": {
@@ -1943,6 +2402,100 @@
         "required": [
           "items",
           "next_cursor"
+        ]
+      },
+      "CreateMeterBody": {
+        "type": "object",
+        "properties": {
+          "serial_number": {
+            "type": "string",
+            "minLength": 1
+          },
+          "make": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installation_date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "property_id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "dial_digits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
+          },
+          "initial_reading_m3": {
+            "$ref": "#/components/schemas/VolumeM3"
+          }
+        },
+        "required": [
+          "serial_number",
+          "installation_date",
+          "property_id",
+          "dial_digits",
+          "initial_reading_m3"
+        ]
+      },
+      "MeterAssignment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "account_id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "meter_id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "from_date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "to_date": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "meter_id",
+          "from_date",
+          "to_date"
+        ]
+      },
+      "AssignMeterBody": {
+        "type": "object",
+        "properties": {
+          "meter_id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "from_date": {
+            "$ref": "#/components/schemas/Date"
+          }
+        },
+        "required": [
+          "meter_id",
+          "from_date"
         ]
       },
       "MeterSwap": {
@@ -2507,111 +3060,6 @@
           "next_cursor"
         ]
       },
-      "Payment": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Uuid"
-          },
-          "account_id": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Uuid"
-              },
-              {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            ]
-          },
-          "amount_kes": {
-            "$ref": "#/components/schemas/WholeShillings"
-          },
-          "method": {
-            "$ref": "#/components/schemas/PaymentMethod"
-          },
-          "transaction_ref": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "bill_ref": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Account reference as the payer typed it."
-          },
-          "paid_at": {
-            "$ref": "#/components/schemas/Timestamp"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PaymentStatus"
-          },
-          "review_reason": {
-            "$ref": "#/components/schemas/PaymentReviewReason"
-          },
-          "entered_by": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "dismissed_at": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Timestamp"
-              },
-              {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            ]
-          },
-          "dismissed_by": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "dismiss_reason": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "account_id",
-          "amount_kes",
-          "method",
-          "transaction_ref",
-          "bill_ref",
-          "paid_at",
-          "status",
-          "review_reason",
-          "entered_by",
-          "dismissed_at",
-          "dismissed_by",
-          "dismiss_reason"
-        ]
-      },
-      "PaymentReviewReason": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "INTENT_MISMATCH",
-          null
-        ]
-      },
       "AssignPaymentBody": {
         "type": "object",
         "properties": {
@@ -3014,14 +3462,6 @@
           "fees_applied",
           "run_by",
           "reason"
-        ]
-      },
-      "LateFeeJobOutcome": {
-        "type": "string",
-        "enum": [
-          "APPLIED",
-          "SKIPPED",
-          "FORCED"
         ]
       },
       "LateFeeJobBody": {
@@ -6454,7 +6894,9 @@
                   "late_fee_block": {
                     "blocked": false,
                     "gates": [],
-                    "last_run_at": "2027-01-16T09:00:00+03:00"
+                    "last_run_at": "2027-01-16T09:00:00+03:00",
+                    "last_outcome": "APPLIED",
+                    "force_run_available": true
                   },
                   "stale_receipts": [],
                   "open_dead_letters": 0,
@@ -6637,12 +7079,119 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "createCustomer",
+        "summary": "Create a customer record (admin-entered; phones gate resident sign-up).",
+        "tags": [
+          "admin"
+        ],
+        "x-swums-owner": "B3.03",
+        "security": [
+          {
+            "cfAccess": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Test Resident B",
+                "phone": "+254700000002",
+                "email": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateCustomerBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "10000000-0000-4000-8000-000000000002",
+                  "name": "Test Resident B",
+                  "phone": "+254700000002",
+                  "email": null,
+                  "status": "ACTIVE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing or invalid Access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phone or e-mail already in use.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "NOT_IMPLEMENTED: the contract route exists but its work item has not landed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE or SERVICE_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/admin/customers/{id}": {
       "get": {
         "operationId": "getCustomer",
-        "summary": "Customer 360: details, properties, accounts and communication logs.",
+        "summary": "Customer 360: profile, accounts, meters, readings, balance, invoices, payments, notices and audit.",
         "tags": [
           "admin"
         ],
@@ -6716,10 +7265,210 @@
                       "recorded_at": null,
                       "created_at": "2027-01-01T10:01:00+03:00"
                     }
+                  ],
+                  "meters": [
+                    {
+                      "id": "40000000-0000-4000-8000-000000000001",
+                      "serial_number": "TEST-MTR-0001",
+                      "make": "ExampleMake",
+                      "model": "EM-15",
+                      "installation_date": "2024-03-01",
+                      "property_id": "30000000-0000-4000-8000-000000000001",
+                      "dial_digits": 5,
+                      "initial_reading_m3": "1200.000",
+                      "status": "INSTALLED",
+                      "account_id": "20000000-0000-4000-8000-000000000001",
+                      "from_date": "2026-11-10",
+                      "to_date": null
+                    }
+                  ],
+                  "recent_readings": [
+                    {
+                      "id": "50000000-0000-4000-8000-000000000001",
+                      "meter_id": "40000000-0000-4000-8000-000000000001",
+                      "reading_value": "1250.000",
+                      "reading_date": "2026-12-25",
+                      "round_date": "2026-12-25",
+                      "consumption_m3": "25.000",
+                      "status": "PENDING",
+                      "source": "FIELD_APP",
+                      "exception_code": "NONE",
+                      "flags": [],
+                      "client_reading_id": "58000000-0000-4000-8000-000000000001",
+                      "captured_at_device": "2026-12-25T10:15:00+03:00",
+                      "received_at_server": "2026-12-25T18:02:11+03:00",
+                      "photo_ref": null
+                    }
+                  ],
+                  "invoices": [
+                    {
+                      "id": "60000000-0000-4000-8000-000000000001",
+                      "invoice_number": "TEST-2026-12-0001",
+                      "account_id": "20000000-0000-4000-8000-000000000001",
+                      "account_number": "H12",
+                      "billing_period": "2026-12",
+                      "total_amount_kes": "3370",
+                      "due_date": "2027-01-15",
+                      "status": "POSTED",
+                      "payment_status": "UNPAID",
+                      "posted_at": "2027-01-01T10:00:00+03:00",
+                      "pdf_available": true
+                    }
+                  ],
+                  "payments": [
+                    {
+                      "id": "70000000-0000-4000-8000-000000000001",
+                      "account_id": "20000000-0000-4000-8000-000000000001",
+                      "amount_kes": "3370",
+                      "method": "PAYBILL",
+                      "transaction_ref": "TESTTX0001",
+                      "bill_ref": "H12",
+                      "paid_at": "2027-01-14T09:30:00+03:00",
+                      "status": "CONFIRMED",
+                      "review_reason": null,
+                      "entered_by": null,
+                      "dismissed_at": null,
+                      "dismissed_by": null,
+                      "dismiss_reason": null
+                    }
+                  ],
+                  "account_balances": [
+                    {
+                      "account_id": "20000000-0000-4000-8000-000000000001",
+                      "account_number": "H12",
+                      "balance": "3370.00"
+                    }
+                  ],
+                  "audit_entries": [
+                    {
+                      "id": "1",
+                      "occurred_at": "2027-01-14T11:00:00+03:00",
+                      "actor_kind": "STAFF",
+                      "actor": "clerk@example.com",
+                      "action": "customer.update",
+                      "entity_type": "customer",
+                      "entity_id": "10000000-0000-4000-8000-000000000001",
+                      "reason": null
+                    }
                   ]
                 },
                 "schema": {
                   "$ref": "#/components/schemas/Customer360"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing or invalid Access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "NOT_IMPLEMENTED: the contract route exists but its work item has not landed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE or SERVICE_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateCustomer",
+        "summary": "Update customer profile fields (audited).",
+        "tags": [
+          "admin"
+        ],
+        "x-swums-owner": "B3.03",
+        "security": [
+          {
+            "cfAccess": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Test Resident A (updated)"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "10000000-0000-4000-8000-000000000001",
+                  "name": "Test Resident A (updated)",
+                  "phone": "+254700000001",
+                  "email": "resident.a@example.com",
+                  "status": "ACTIVE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
                 }
               }
             }
@@ -7006,6 +7755,163 @@
           },
           "403": {
             "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "NOT_IMPLEMENTED: the contract route exists but its work item has not landed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE or SERVICE_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAccount",
+        "summary": "Create an account on an existing or new property.",
+        "tags": [
+          "admin"
+        ],
+        "x-swums-owner": "B3.03",
+        "security": [
+          {
+            "cfAccess": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "account_number": "H13",
+                "customer_id": "10000000-0000-4000-8000-000000000001",
+                "property": {
+                  "address": "House H13, Example Estate, Syokimau",
+                  "lr_number": null,
+                  "geo": null
+                },
+                "tariff_category": "DOMESTIC",
+                "opened_on": "2026-11-10",
+                "opening_balance_date": "2026-11-10"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccountBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "20000000-0000-4000-8000-000000000001",
+                  "account_number": "H12",
+                  "customer_id": "10000000-0000-4000-8000-000000000001",
+                  "property_id": "30000000-0000-4000-8000-000000000001",
+                  "property_address": "House H12, Example Estate, Syokimau",
+                  "status": "ACTIVE",
+                  "tariff_category": "DOMESTIC",
+                  "opened_on": "2026-11-10",
+                  "closed_on": null,
+                  "opening_balance_date": "2026-11-10",
+                  "balance": "3370.00",
+                  "customer": {
+                    "id": "10000000-0000-4000-8000-000000000001",
+                    "name": "Test Resident A",
+                    "phone": "+254700000001",
+                    "email": "resident.a@example.com",
+                    "status": "ACTIVE"
+                  },
+                  "property": {
+                    "id": "30000000-0000-4000-8000-000000000001",
+                    "address": "House H12, Example Estate, Syokimau",
+                    "lr_number": null,
+                    "geo": {
+                      "lat": -1.36,
+                      "lng": 36.93
+                    }
+                  },
+                  "current_meter": {
+                    "id": "40000000-0000-4000-8000-000000000001",
+                    "serial_number": "TEST-MTR-0001",
+                    "make": "ExampleMake",
+                    "model": "EM-15",
+                    "installation_date": "2024-03-01",
+                    "property_id": "30000000-0000-4000-8000-000000000001",
+                    "dial_digits": 5,
+                    "initial_reading_m3": "1200.000",
+                    "status": "INSTALLED"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing or invalid Access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account number already exists.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7401,6 +8307,259 @@
           },
           "403": {
             "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "NOT_IMPLEMENTED: the contract route exists but its work item has not landed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE or SERVICE_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMeter",
+        "summary": "Register a meter (INSTALLED) on a property.",
+        "tags": [
+          "admin"
+        ],
+        "x-swums-owner": "B3.03",
+        "security": [
+          {
+            "cfAccess": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "serial_number": "SYN-MTR-0002",
+                "make": "Example",
+                "model": "M100",
+                "installation_date": "2026-12-10",
+                "property_id": "30000000-0000-4000-8000-000000000001",
+                "dial_digits": 5,
+                "initial_reading_m3": "0.000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateMeterBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "40000000-0000-4000-8000-000000000002",
+                  "serial_number": "SYN-MTR-0002",
+                  "make": "ExampleMake",
+                  "model": "EM-15",
+                  "installation_date": "2024-03-01",
+                  "property_id": "30000000-0000-4000-8000-000000000001",
+                  "dial_digits": 5,
+                  "initial_reading_m3": "1200.000",
+                  "status": "INSTALLED"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Meter"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing or invalid Access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Serial number already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "NOT_IMPLEMENTED: the contract route exists but its work item has not landed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE or SERVICE_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/accounts/{accountId}/meters/assign": {
+      "post": {
+        "operationId": "assignMeter",
+        "summary": "Open a meter assignment on an account (no prior open assignment).",
+        "tags": [
+          "admin"
+        ],
+        "x-swums-owner": "B3.03",
+        "security": [
+          {
+            "cfAccess": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            },
+            "required": true,
+            "name": "accountId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "meter_id": "40000000-0000-4000-8000-000000000001",
+                "from_date": "2026-11-10"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AssignMeterBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Assigned.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "f9000000-0000-4000-8000-000000000001",
+                  "account_id": "20000000-0000-4000-8000-000000000001",
+                  "meter_id": "40000000-0000-4000-8000-000000000001",
+                  "from_date": "2026-11-10",
+                  "to_date": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MeterAssignment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing or invalid Access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the staff role does not allow this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account or meter already has an open assignment.",
             "content": {
               "application/json": {
                 "schema": {
