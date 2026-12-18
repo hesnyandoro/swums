@@ -2114,6 +2114,14 @@
           },
           "expires_at": {
             "$ref": "#/components/schemas/Timestamp"
+          },
+          "content_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Deterministic batch hash (hex SHA-256)."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AccountImportTotals"
           }
         },
         "required": [
@@ -2142,12 +2150,46 @@
             "items": {
               "type": "string"
             }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "normalized": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         },
         "required": [
           "row_no",
           "key",
           "errors"
+        ]
+      },
+      "AccountImportTotals": {
+        "type": "object",
+        "properties": {
+          "debit_opening_balance_kes": {
+            "$ref": "#/components/schemas/LedgerMoney"
+          },
+          "credit_opening_balance_kes": {
+            "$ref": "#/components/schemas/LedgerMoney"
+          },
+          "net_opening_balance_kes": {
+            "$ref": "#/components/schemas/LedgerMoney"
+          }
+        },
+        "required": [
+          "debit_opening_balance_kes",
+          "credit_opening_balance_kes",
+          "net_opening_balance_kes"
         ]
       },
       "ReadingsImportBody": {
@@ -3834,10 +3876,107 @@
           "csv": {
             "type": "string",
             "minLength": 1
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountImportRowInput"
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "AccountImportRowInput": {
+        "type": "object",
+        "properties": {
+          "account_number": {
+            "$ref": "#/components/schemas/AccountNumber"
+          },
+          "customer_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KenyaMsisdnInput"
+              },
+              {
+                "description": "Kenyan MSISDN as 07…, 01…, 254…, or +254… (D6). Server normalises to +254[17]XXXXXXXX."
+              }
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tariff_category": {
+            "$ref": "#/components/schemas/CustomerCategory"
+          },
+          "opening_balance_date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "opening_reading_m3": {
+            "$ref": "#/components/schemas/VolumeM3"
+          },
+          "opening_balance_kes": {
+            "type": "string",
+            "minLength": 1
+          },
+          "meter_serial": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dial_digits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
+          },
+          "meter_make": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "meter_model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "installation_date": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
           }
         },
         "required": [
-          "csv"
+          "account_number",
+          "customer_name",
+          "phone",
+          "address",
+          "opening_balance_date",
+          "opening_reading_m3",
+          "opening_balance_kes",
+          "meter_serial",
+          "dial_digits"
         ]
       },
       "AccountImportResult": {
@@ -3849,6 +3988,13 @@
           },
           "import_id": {
             "$ref": "#/components/schemas/Uuid"
+          },
+          "content_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "net_opening_balance_kes": {
+            "$ref": "#/components/schemas/LedgerMoney"
           }
         },
         "required": [
@@ -3861,6 +4007,21 @@
         "properties": {
           "import_id": {
             "$ref": "#/components/schemas/Uuid"
+          },
+          "csv": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountImportRowInput"
+            },
+            "minItems": 1
+          },
+          "content_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         },
         "required": [
@@ -7999,7 +8160,21 @@
                     {
                       "row_no": 1,
                       "key": "H12",
-                      "errors": []
+                      "errors": [],
+                      "warnings": [],
+                      "normalized": {
+                        "account_number": "H12",
+                        "customer_name": "Test Resident A",
+                        "phone": "+254700000001",
+                        "email": null,
+                        "address": "House H12",
+                        "tariff_category": "DOMESTIC",
+                        "opening_balance_date": "2026-11-10",
+                        "opening_reading_m3": "1200.000",
+                        "opening_balance_kes": "0.00",
+                        "meter_serial": "TEST-MTR-0001",
+                        "dial_digits": "5"
+                      }
                     },
                     {
                       "row_no": 2,
@@ -8009,7 +8184,13 @@
                       ]
                     }
                   ],
-                  "expires_at": "2027-01-14T13:00:00+03:00"
+                  "expires_at": "2027-01-14T13:00:00+03:00",
+                  "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "totals": {
+                    "debit_opening_balance_kes": "1500.00",
+                    "credit_opening_balance_kes": "-200.00",
+                    "net_opening_balance_kes": "1300.00"
+                  }
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ImportPreview"
@@ -12953,7 +13134,7 @@
             "description": "CSV template for the 50 accounts.",
             "content": {
               "text/csv": {
-                "example": "account_number,customer_name,phone,address,opening_balance_date,opening_reading_m3,opening_balance_kes,meter_serial,dial_digits\n",
+                "example": "account_number,customer_name,phone,email,address,tariff_category,opening_balance_date,opening_reading_m3,opening_balance_kes,meter_serial,dial_digits,meter_make,meter_model,installation_date\n",
                 "schema": {
                   "type": "string"
                 }
@@ -13016,6 +13197,7 @@
     "/admin/imports/accounts/preview": {
       "post": {
         "operationId": "previewAccountImport",
+        "summary": "Dry-run validation of estate account import (CSV or JSON rows). No database writes.",
         "tags": [
           "admin"
         ],
@@ -13030,7 +13212,7 @@
           "content": {
             "application/json": {
               "example": {
-                "csv": "account_number,customer_name,phone,address,opening_balance_date,opening_reading_m3,opening_balance_kes,meter_serial,dial_digits\nH12,Test Resident A,+254700000001,House H12,2026-11-10,1200.000,0,TEST-MTR-0001,5\n"
+                "csv": "account_number,customer_name,phone,email,address,tariff_category,opening_balance_date,opening_reading_m3,opening_balance_kes,meter_serial,dial_digits,meter_make,meter_model,installation_date\nH12,Test Resident A,+254700000001,,House H12,DOMESTIC,2026-11-10,1200.000,0,TEST-MTR-0001,5,,,\n"
               },
               "schema": {
                 "$ref": "#/components/schemas/AccountImportBody"
@@ -13051,7 +13233,21 @@
                     {
                       "row_no": 1,
                       "key": "H12",
-                      "errors": []
+                      "errors": [],
+                      "warnings": [],
+                      "normalized": {
+                        "account_number": "H12",
+                        "customer_name": "Test Resident A",
+                        "phone": "+254700000001",
+                        "email": null,
+                        "address": "House H12",
+                        "tariff_category": "DOMESTIC",
+                        "opening_balance_date": "2026-11-10",
+                        "opening_reading_m3": "1200.000",
+                        "opening_balance_kes": "0.00",
+                        "meter_serial": "TEST-MTR-0001",
+                        "dial_digits": "5"
+                      }
                     },
                     {
                       "row_no": 2,
@@ -13061,7 +13257,13 @@
                       ]
                     }
                   ],
-                  "expires_at": "2027-01-14T13:00:00+03:00"
+                  "expires_at": "2027-01-14T13:00:00+03:00",
+                  "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "totals": {
+                    "debit_opening_balance_kes": "1500.00",
+                    "credit_opening_balance_kes": "-200.00",
+                    "net_opening_balance_kes": "1300.00"
+                  }
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ImportPreview"
@@ -13125,7 +13327,7 @@
     "/admin/imports/accounts/confirm": {
       "post": {
         "operationId": "confirmAccountImport",
-        "summary": "Confirm a previewed import: opening balances as OPENING_BALANCE entries (spec §4).",
+        "summary": "Commit a validated account import: customers, properties, accounts, meters, opening readings, OPENING_BALANCE ledger entries (spec §4, §14). Optional Idempotency-Key header returns the prior commit without double-posting.",
         "tags": [
           "admin"
         ],
@@ -13140,7 +13342,9 @@
           "content": {
             "application/json": {
               "example": {
-                "import_id": "f0000000-0000-4000-8000-000000000001"
+                "import_id": "f0000000-0000-4000-8000-000000000001",
+                "csv": "account_number,customer_name,phone,email,address,tariff_category,opening_balance_date,opening_reading_m3,opening_balance_kes,meter_serial,dial_digits,meter_make,meter_model,installation_date\nH12,Test Resident A,+254700000001,,House H12,DOMESTIC,2026-11-10,1200.000,0,TEST-MTR-0001,5,,,\n",
+                "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
               },
               "schema": {
                 "$ref": "#/components/schemas/ConfirmAccountImportBody"
@@ -13155,7 +13359,9 @@
               "application/json": {
                 "example": {
                   "imported": 48,
-                  "import_id": "f0000000-0000-4000-8000-000000000001"
+                  "import_id": "f0000000-0000-4000-8000-000000000001",
+                  "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "net_opening_balance_kes": "1300.00"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/AccountImportResult"
@@ -13195,6 +13401,16 @@
           },
           "404": {
             "description": "NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Import id or content hash mismatch, or batch has validation errors.",
             "content": {
               "application/json": {
                 "schema": {

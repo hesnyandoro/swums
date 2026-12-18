@@ -50,6 +50,7 @@ import {
   runReceiptSweeper,
   type SmsOutboxMessage,
 } from './modules/notifications'
+import { adminAccountImportImplementations } from './routes/admin-account-import'
 import { adminBillingRunImplementations } from './routes/admin-billing-runs'
 import { adminCorrectionImplementations } from './routes/admin-corrections'
 import { adminNotificationImplementations } from './routes/admin-notifications'
@@ -67,6 +68,7 @@ export {
   deadLetterImplementations,
   adminPaymentImplementations,
   adminCorrectionImplementations,
+  adminAccountImportImplementations,
   adminBillingRunImplementations,
   adminNotificationImplementations,
   adminStatementImplementations,
@@ -217,6 +219,9 @@ export function createApp(options: CreateAppOptions = {}) {
     )
     app.use('/admin/invoices', requirePermission('billing:run'))
     app.use('/admin/invoices/*', requirePermission('billing:run'))
+    // B3.04: estate account import (preview / confirm / template) — ADMIN customers:write.
+    app.use('/admin/imports/accounts', requirePermission('customers:write'))
+    app.use('/admin/imports/accounts/*', requirePermission('customers:write'))
     app.use('/read/api/*', staffAuth)
     app.use('/read/api/*', requirePermission('reader:sync'))
     app.use('/portal/*', portalAuth)
@@ -234,6 +239,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...adminBillingRunImplementations,
       ...adminNotificationImplementations,
       ...adminStatementImplementations,
+      ...adminAccountImportImplementations,
       ...stkPushImplementations,
       ...readingsImplementations,
       // B2.05: Supabase Auth hooks (Send SMS, Before User Created, Custom Access Token).
