@@ -10,8 +10,7 @@ export function toCsv(headers: readonly string[], rows: readonly (readonly strin
   return [headers, ...rows].map((row) => row.map((cell) => escapeCsvField(cell)).join(',')).join('\r\n')
 }
 
-export function downloadCsv(filename: string, csv: string): void {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+export function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
@@ -21,4 +20,8 @@ export function downloadCsv(filename: string, csv: string): void {
   anchor.click()
   anchor.remove()
   URL.revokeObjectURL(url)
+}
+
+export function downloadCsv(filename: string, csv: string): void {
+  downloadBlob(filename, new Blob([csv], { type: 'text/csv;charset=utf-8' }))
 }

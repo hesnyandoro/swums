@@ -11,6 +11,7 @@ const LINKS: readonly { to: string; label: AdminKey; end?: boolean }[] = [
   { to: '/readings', label: 'nav.readings' },
   { to: '/reconciliation', label: 'nav.reconciliation' },
   { to: '/notifications', label: 'nav.notifications' },
+  { to: '/reports', label: 'nav.reports' },
 ]
 
 export function AdminLayout() {

@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { AdminLayout } from './layout'
 import { useAdminText } from './text'
 
@@ -7,6 +7,7 @@ const BillingRunPage = lazy(() => import('./screens/billing-run'))
 const ReadingsPage = lazy(() => import('./screens/readings'))
 const ReconciliationPage = lazy(() => import('./screens/reconciliation'))
 const NotificationsPage = lazy(() => import('./screens/notifications'))
+const ReportsPage = lazy(() => import('./screens/reports'))
 
 function ScreenFallback() {
   const t = useAdminText()
@@ -35,6 +36,8 @@ export const adminRoutes = [
       { path: 'readings', element: <Screen><ReadingsPage /></Screen> },
       { path: 'reconciliation', element: <Screen><ReconciliationPage /></Screen> },
       { path: 'notifications', element: <Screen><NotificationsPage /></Screen> },
+      { path: 'reports', element: <Navigate to="/reports/collections-by-day" replace /> },
+      { path: 'reports/:report', element: <Screen><ReportsPage /></Screen> },
     ],
   },
 ] satisfies RouteObject[]
