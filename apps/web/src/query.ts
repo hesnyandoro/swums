@@ -22,8 +22,16 @@ export class HttpError extends Error {
   }
 }
 
-/** Retry network failures and 5xx. A 4xx will not succeed by waiting. */
+function errorCode(error: unknown): string | undefined {
+  if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') {
+    return error.code
+  }
+  return undefined
+}
+
+/** Retry network failures and 5xx. A 4xx will not succeed by waiting. SIGNIN_DISABLED is a 503 that will not change by waiting. */
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (errorCode(error) === 'SIGNIN_DISABLED') return false
   if (error instanceof HttpError && error.status >= 400 && error.status < 500) return false
   return failureCount < WEAK_LINK_MAX_RETRIES
 }

@@ -401,7 +401,7 @@ export function createApp(options: CreateAppOptions = {}) {
       ...readingsImplementations,
       // B2.05: Supabase Auth hooks (Send SMS, Before User Created, Custom Access Token).
       ...authHookImplementations,
-      // B3.01: portal me/link/accounts/dashboard/invoices/payments.
+      // B3.01: portal me/link/unlink/accounts/dashboard/invoices/payments.
       ...portalImplementations,
       // B2.08: signed bill link (HTML + balance + PDF).
       ...signedLinkImplementations,

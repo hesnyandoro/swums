@@ -67,17 +67,20 @@ export interface ManualNoticeInput {
   note?: string
 }
 
-async function readJson<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    let code = `HTTP_${response.status}`
-    try {
-      const body = (await response.json()) as { error?: { code?: string } }
-      if (body.error?.code) code = body.error.code
-    } catch {
-      // Non-JSON errors still surface as the status code.
-    }
-    throw new HttpError(response.status, code)
+async function throwIfNotOk(response: Response): Promise<void> {
+  if (response.ok) return
+  let code = `HTTP_${response.status}`
+  try {
+    const body = (await response.json()) as { error?: { code?: string } }
+    if (body.error?.code) code = body.error.code
+  } catch {
+    // Non-JSON errors still surface as the status code.
   }
+  throw new HttpError(response.status, code)
+}
+
+async function readJson<T>(response: Response): Promise<T> {
+  await throwIfNotOk(response)
   return response.json() as Promise<T>
 }
 

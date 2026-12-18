@@ -195,9 +195,12 @@ export function createPortalAuthMiddleware(services: AuthServices) {
       return portalError('UNAUTHENTICATED', 'Invalid Supabase access token')
     }
 
+    // Subject is required for link and for resident unlink (INV-16). customer_id
+    // still comes from the active row, never from this token alone.
+    c.set('verifiedCustomer', verified)
+
     // Link endpoint: verified phone JWT is enough; active link is created inside.
     if (isPortalLinkPath(c.req.method, c.req.path)) {
-      c.set('verifiedCustomer', verified)
       await next()
       return
     }

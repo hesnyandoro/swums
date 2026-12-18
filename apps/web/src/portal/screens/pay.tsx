@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import type { PaymentIntent } from '@swums/api-contract'
 import { useI18n } from '../../i18n'
@@ -7,7 +7,8 @@ import { NumericInput } from '../../ui/numeric-input'
 import { ErrorState, LoadingState } from '../../ui/states'
 import { StatusBadge } from '../../ui/status-badge'
 import { TextInput } from '../../ui/text-input'
-import { createStkPush } from '../api'
+import { createStkPush, PortalApiError } from '../api'
+import { isForeignAccount } from '../access'
 import { BalanceFigure } from '../balance'
 import { usePortalCopy } from '../copy'
 import { useDashboard, useIntent, usePortalAccount } from '../data'
@@ -30,22 +31,15 @@ function PayForm() {
   const online = useOnline()
   const navigate = useNavigate()
   const { session } = usePortal()
-  const { me, selected, setAccountId, customer } = usePortalAccount()
+  const { accounts, selected, setAccountId, customer, pending: accountsPending } = usePortalAccount()
   const dashboard = useDashboard(selected?.id ?? null)
   const [amount, setAmount] = useState('')
   const [phone, setPhone] = useState(() => (session ? formatLocalPhone(session.phoneE164) : ''))
   const [amountError, setAmountError] = useState<string | undefined>()
   const [phoneError, setPhoneError] = useState<string | undefined>()
   const [pending, setPending] = useState(false)
+  const [seededAccountId, setSeededAccountId] = useState<string | null>(null)
   const lock = useRef(false)
-  const seeded = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (!dashboard.data || !selected) return
-    if (seeded.current === selected.id) return
-    seeded.current = selected.id
-    setAmount(payableWholeShillings(dashboard.data.balance) ?? '')
-  }, [dashboard.data, selected])
 
   if (!online) {
     return (
@@ -57,12 +51,23 @@ function PayForm() {
     )
   }
   if (!session) return null
-  if (me.isPending || dashboard.isPending) return <LoadingState />
-  if (me.isError || !customer || !selected || dashboard.isError || !dashboard.data) {
-    return <ErrorState onRetry={() => void dashboard.refetch()} />
+  if (accountsPending || dashboard.isPending) return <LoadingState />
+  if (!customer || !selected || dashboard.isError || !dashboard.data) {
+    return (
+      <ErrorState
+        message={isForeignAccount(dashboard.error) ? t('accountUnavailable') : undefined}
+        onRetry={() => void dashboard.refetch()}
+      />
+    )
   }
 
   const payable = payableWholeShillings(dashboard.data.balance)
+  // Seed during render so the first committed form already shows the balance.
+  // An effect left one paint with an empty amount, which the pay test raced.
+  if (seededAccountId !== selected.id) {
+    setSeededAccountId(selected.id)
+    setAmount(payable ?? '')
+  }
 
   async function submit() {
     if (!session || !selected || !payable || lock.current) return
@@ -81,10 +86,10 @@ function PayForm() {
         phone: normalized,
       })
       navigate(`/pay/${intent.id}`, { state: { phone: normalized } })
-    } catch {
+    } catch (caught) {
       lock.current = false
       setPending(false)
-      setAmountError(t('payFailed'))
+      setAmountError(caught instanceof PortalApiError && caught.code === 'RATE_LIMITED' ? t('payRateLimited') : t('payFailed'))
     }
   }
 
@@ -106,7 +111,7 @@ function PayForm() {
         }
       >
         <AccountSwitcher
-          accounts={me.data?.accounts ?? []}
+          accounts={accounts}
           selected={selected}
           customerName={customer.name}
           onSelect={setAccountId}

@@ -31,9 +31,15 @@ export interface DataTableProps<Row> {
   getRowKey: (row: Row) => string
   filters?: readonly DataFilter<Row>[]
   loading?: boolean
+  /** When set, the visible rows are paged after search, filters, and sort. */
+  pageSize?: number
   filename?: string
   onExportCsv?: (csv: string, filename: string) => void
+  /** Server export. The button calls this instead of building a CSV in the browser. */
+  onDownloadRequest?: () => void
+  downloading?: boolean
   emptyTitle?: string
+  rowClassName?: (row: Row) => string | undefined
 }
 
 type SortState = { id: string; direction: 'asc' | 'desc' } | null
@@ -49,9 +55,13 @@ export function DataTable<Row>({
   getRowKey,
   filters = [],
   loading = false,
+  pageSize,
   filename = 'report.csv',
   onExportCsv,
+  onDownloadRequest,
+  downloading = false,
   emptyTitle,
+  rowClassName,
 }: DataTableProps<Row>) {
   const { locale } = useI18n()
   const t = useUiText()
@@ -61,6 +71,7 @@ export function DataTable<Row>({
     Object.fromEntries(filters.map((filter) => [filter.id, filter.options[0]?.value ?? ''])),
   )
   const [sort, setSort] = useState<SortState>(null)
+  const [page, setPage] = useState(0)
 
   const visible = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase(locale)
@@ -81,7 +92,13 @@ export function DataTable<Row>({
     })
   }, [columns, filterValues, filters, locale, query, rows, sort])
 
+  const pageCount = pageSize && pageSize > 0 ? Math.max(1, Math.ceil(visible.length / pageSize)) : 1
+  const safePage = pageSize ? Math.min(page, pageCount - 1) : 0
+  const shown = pageSize && pageSize > 0 ? visible.slice(safePage * pageSize, safePage * pageSize + pageSize) : visible
+  const showPager = Boolean(pageSize && pageSize > 0 && visible.length > pageSize)
+
   function toggleSort(id: string) {
+    setPage(0)
     setSort((current) => {
       if (!current || current.id !== id) return { id, direction: 'asc' }
       if (current.direction === 'asc') return { id, direction: 'desc' }
@@ -90,6 +107,10 @@ export function DataTable<Row>({
   }
 
   function exportCsv() {
+    if (onDownloadRequest) {
+      onDownloadRequest()
+      return
+    }
     const csv = toCsv(
       columns.map((column) => column.header),
       visible.map((row) => columns.map((column) => column.text(row))),
@@ -115,7 +136,10 @@ export function DataTable<Row>({
               value={query}
               placeholder={t('ui.table.searchPlaceholder')}
               className={cx(controlClass(false), 'ps-10')}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setPage(0)
+                setQuery(event.target.value)
+              }}
             />
           </div>
         </div>
@@ -126,7 +150,10 @@ export function DataTable<Row>({
               aria-label={filter.label}
               className={controlClass(false)}
               value={filterValues[filter.id] ?? ''}
-              onChange={(event) => setFilterValues((current) => ({ ...current, [filter.id]: event.target.value }))}
+              onChange={(event) => {
+                setPage(0)
+                setFilterValues((current) => ({ ...current, [filter.id]: event.target.value }))
+              }}
             >
               {filter.options.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -136,7 +163,13 @@ export function DataTable<Row>({
             </select>
           </label>
         ))}
-        <Button variant="secondary" className="ms-auto" onClick={exportCsv} disabled={loading}>
+        <Button
+          variant="secondary"
+          className="ms-auto"
+          onClick={exportCsv}
+          disabled={loading || downloading}
+          loading={downloading}
+        >
           <Icon name="download" size={20} />
           {t('ui.table.download')}
         </Button>
@@ -175,8 +208,8 @@ export function DataTable<Row>({
               </tr>
             </thead>
             <tbody>
-              {visible.map((row) => (
-                <tr key={getRowKey(row)} className="border-divider border-t">
+              {shown.map((row) => (
+                <tr key={getRowKey(row)} className={cx('border-divider border-t', rowClassName?.(row))}>
                   {columns.map((column) => (
                     <td key={column.id} className={cx('p-2', column.align === 'end' && 'text-end tabular-nums')}>
                       {column.cell(row)}
@@ -187,6 +220,19 @@ export function DataTable<Row>({
             </tbody>
           </table>
         </div>
+      ) : null}
+      {showPager ? (
+        <nav aria-label={t('ui.table.pagination')} className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" onClick={() => setPage(Math.max(0, safePage - 1))} disabled={safePage === 0}>
+            {t('ui.table.previous')}
+          </Button>
+          <p aria-live="polite" className="text-caption tabular-nums">
+            {t('ui.table.page')} {safePage + 1} / {pageCount}
+          </p>
+          <Button variant="secondary" onClick={() => setPage(safePage + 1)} disabled={safePage >= pageCount - 1}>
+            {t('ui.table.next')}
+          </Button>
+        </nav>
       ) : null}
     </div>
   )

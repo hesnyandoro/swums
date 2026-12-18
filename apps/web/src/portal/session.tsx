@@ -1,6 +1,10 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Account } from '@swums/api-contract'
 import { createMockCustomerAuth, type CustomerAuthClient, type PortalSession } from './auth'
+import { writePortalSession } from './session-store'
+
+export type PortalNotice = 'revoked' | 'refresh' | null
 
 interface PortalContextValue {
   auth: CustomerAuthClient
@@ -8,6 +12,12 @@ interface PortalContextValue {
   setSession: (session: PortalSession | null) => void
   accountId: string | null
   setAccountId: (accountId: string) => void
+  /** Build flag, flipped off when the API answers SIGNIN_DISABLED (INV-17). */
+  signInEnabled: boolean
+  disableSignIn: () => void
+  notice: PortalNotice
+  /** Drop the bearer and portal cache, then tell the sign-in screen why. */
+  endSession: (notice: Exclude<PortalNotice, null>) => void
 }
 
 const PortalContext = createContext<PortalContextValue | null>(null)
@@ -16,16 +26,56 @@ export function PortalProvider({
   children,
   auth = createMockCustomerAuth(),
   initialSession = null,
+  persistSession = false,
 }: {
   children: ReactNode
   auth?: CustomerAuthClient
   initialSession?: PortalSession | null
+  persistSession?: boolean
 }) {
-  const [session, setSession] = useState<PortalSession | null>(initialSession)
+  const queryClient = useQueryClient()
+  const [session, setSessionState] = useState<PortalSession | null>(initialSession)
   const [accountId, setAccountId] = useState<string | null>(null)
+  const [signInEnabled, setSignInEnabled] = useState(auth.signInEnabled)
+  const [notice, setNotice] = useState<PortalNotice>(null)
+
+  const setSession = useCallback(
+    (next: PortalSession | null) => {
+      setSessionState(next)
+      if (persistSession) writePortalSession(next)
+      if (next) setNotice(null)
+    },
+    [persistSession],
+  )
+
+  const disableSignIn = useCallback(() => {
+    setSignInEnabled(false)
+  }, [])
+
+  const endSession = useCallback(
+    (nextNotice: Exclude<PortalNotice, null>) => {
+      setNotice(nextNotice)
+      setSessionState(null)
+      setAccountId(null)
+      if (persistSession) writePortalSession(null)
+      queryClient.removeQueries({ queryKey: ['portal'] })
+    },
+    [persistSession, queryClient],
+  )
+
   const value = useMemo(
-    () => ({ auth, session, setSession, accountId, setAccountId }),
-    [auth, session, accountId],
+    () => ({
+      auth,
+      session,
+      setSession,
+      accountId,
+      setAccountId,
+      signInEnabled,
+      disableSignIn,
+      notice,
+      endSession,
+    }),
+    [auth, session, setSession, accountId, signInEnabled, disableSignIn, notice, endSession],
   )
   return <PortalContext.Provider value={value}>{children}</PortalContext.Provider>
 }

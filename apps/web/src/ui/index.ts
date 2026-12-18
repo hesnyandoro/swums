@@ -1,5 +1,5 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './button'
-export { escapeCsvField, downloadCsv, toCsv } from './csv'
+export { escapeCsvField, downloadBlob, downloadCsv, toCsv } from './csv'
 export { DataTable, type DataColumn, type DataFilter, type DataTableProps } from './data-table'
 export { Alert, Banner, Toast, liveProps, type FeedbackTone } from './feedback'
 export { TextInput, type TextInputProps } from './text-input'

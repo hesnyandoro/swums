@@ -17,6 +17,9 @@
     "check:branch": "tsx scripts/check-branch.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "rehearsal:fixture": "tsx scripts/rehearsal/cli.ts fixture",
+    "rehearsal:dry-run": "tsx scripts/rehearsal/cli.ts dry-run",
+    "load-test": "k6 run load-tests/swums-load.js",
     "check:clock": "tsx scripts/check-clock.ts",
     "check:web": "tsx scripts/check-web-build.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:openapi && pnpm check:queues && pnpm check:clock && pnpm check:invariants && pnpm --filter @swums/web build && pnpm check:web && pnpm check:branch"

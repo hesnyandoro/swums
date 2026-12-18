@@ -13,9 +13,19 @@ import { OfflineScreen, PortalFrame, WideButton } from '../frame'
 
 const RESEND_SECONDS = 60
 
+export function SignInUnavailable() {
+  const { t } = usePortalCopy()
+  return (
+    <PortalFrame title={t('signIn')}>
+      <h2 className="text-title">{t('signInUnavailable')}</h2>
+      <p>{t('signInUnavailableDetail')}</p>
+    </PortalFrame>
+  )
+}
+
 export default function SignInScreen() {
   const { t } = usePortalCopy()
-  const { auth, setSession } = usePortal()
+  const { auth, setSession, signInEnabled, disableSignIn, notice } = usePortal()
   const online = useOnline()
   const [phone, setPhone] = useState('')
   const [phoneError, setPhoneError] = useState<string | undefined>()
@@ -30,14 +40,10 @@ export default function SignInScreen() {
 
   if (!online) return <OfflineScreen title={t('signIn')} />
 
-  if (!auth.signInEnabled) {
-    return (
-      <PortalFrame title={t('signIn')}>
-        <h2 className="text-title">{t('signInUnavailable')}</h2>
-        <p>{t('signInUnavailableDetail')}</p>
-      </PortalFrame>
-    )
-  }
+  if (!signInEnabled) return <SignInUnavailable />
+
+  const sessionNotice =
+    notice === 'revoked' ? t('sessionEnded') : notice === 'refresh' ? t('linkRefreshFailed') : undefined
 
   async function sendCode() {
     const normalized = normalizeKenyanPhone(phone)
@@ -50,6 +56,10 @@ export default function SignInScreen() {
     setPending(true)
     try {
       const result = await auth.requestCode(normalized)
+      if (result === 'disabled') {
+        disableSignIn()
+        return
+      }
       if (result === 'retry-later') {
         setSendError(t('codeRetry'))
         return
@@ -72,6 +82,10 @@ export default function SignInScreen() {
     try {
       const result = await auth.verifyCode(normalized, code)
       if (!result.ok) {
+        if (result.reason === 'disabled') {
+          disableSignIn()
+          return
+        }
         setCodeError(result.reason === 'locked' ? t('codeLocked') : t('codeWrong'))
         return
       }
@@ -98,6 +112,9 @@ export default function SignInScreen() {
             </WideButton>
           }
         >
+          {sessionNotice ? (
+            <p role="status">{sessionNotice}</p>
+          ) : null}
           <p>{t('codeSent', { phone: sentTo })}</p>
           <OtpInput value={code} onChange={setCode} error={codeError} />
           <div className="flex flex-col items-start gap-2">
@@ -156,6 +173,7 @@ export default function SignInScreen() {
           <p className="text-title font-medium">{t('payYourBill')}</p>
           <p className="text-muted">{t('payYourBillDetail')}</p>
         </div>
+        {sessionNotice ? <p role="status">{sessionNotice}</p> : null}
         <TextInput
           label={t('phone')}
           value={phone}

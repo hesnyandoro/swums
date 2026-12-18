@@ -1,5 +1,6 @@
 import { createMockHandlers } from '@swums/api-contract/mocks'
 import { setupWorker } from 'msw/browser'
+import { reportMockHandlers } from './report-handlers'
 
 /**
  * Dev-only API mock worker. This is not the reader service worker.
@@ -8,7 +9,7 @@ import { setupWorker } from 'msw/browser'
  * from the /read entry in production builds.
  */
 export async function startMockWorker(): Promise<void> {
-  const worker = setupWorker(...createMockHandlers())
+  const worker = setupWorker(...reportMockHandlers(), ...createMockHandlers())
   await worker.start({
     onUnhandledFrame: 'bypass',
     quiet: true,

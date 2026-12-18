@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { AdminLayout } from './layout'
 import { useAdminText } from './text'
 
@@ -13,6 +13,7 @@ const ApprovalsPage = lazy(() => import('./screens/approvals'))
 const CorrectionsPage = lazy(() => import('./screens/corrections'))
 const ReconciliationPage = lazy(() => import('./screens/reconciliation'))
 const NotificationsPage = lazy(() => import('./screens/notifications'))
+const ReportsPage = lazy(() => import('./screens/reports'))
 const DeadLettersPage = lazy(() => import('./screens/dead-letters'))
 const AccountImportPage = lazy(() => import('./screens/account-import'))
 
@@ -49,6 +50,8 @@ export const adminRoutes = [
       { path: 'corrections', element: <Screen><CorrectionsPage /></Screen> },
       { path: 'reconciliation', element: <Screen><ReconciliationPage /></Screen> },
       { path: 'notifications', element: <Screen><NotificationsPage /></Screen> },
+      { path: 'reports', element: <Navigate to="/reports/collections-by-day" replace /> },
+      { path: 'reports/:report', element: <Screen><ReportsPage /></Screen> },
       { path: 'dead-letters', element: <Screen><DeadLettersPage /></Screen> },
       { path: 'import', element: <Screen><AccountImportPage /></Screen> },
     ],

@@ -17,6 +17,7 @@ const LINKS: readonly { to: string; label: AdminKey; end?: boolean }[] = [
   { to: '/corrections', label: 'nav.corrections' },
   { to: '/reconciliation', label: 'nav.reconciliation' },
   { to: '/notifications', label: 'nav.notifications' },
+  { to: '/reports', label: 'nav.reports' },
   { to: '/dead-letters', label: 'nav.letters' },
   { to: '/import', label: 'nav.import' },
 ]

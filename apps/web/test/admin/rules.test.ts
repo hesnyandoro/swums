@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { adminCopy } from '../../src/admin/copy'
+import { reportsCopy } from '../../src/admin/reports-copy'
 import { preferRun } from '../../src/admin/api'
 import {
   DUMP_GATE_MS,
@@ -113,13 +114,17 @@ describe('staff M2 rules', () => {
   })
 
   it('covers every admin string in en-KE and sw-KE', () => {
-    const english = adminCopy['en-KE']
-    const swahili = adminCopy['sw-KE']
-    expect(Object.keys(swahili)).toEqual(Object.keys(english))
-    for (const value of Object.values(swahili)) {
-      expect(value.trim().length).toBeGreaterThan(0)
+    for (const catalog of [adminCopy, reportsCopy]) {
+      const english = catalog['en-KE']
+      const swahili = catalog['sw-KE']
+      expect(Object.keys(swahili)).toEqual(Object.keys(english))
+      for (const value of Object.values(swahili)) {
+        expect(value.trim().length).toBeGreaterThan(0)
+      }
     }
-    expect(english['notify.noBackdate'].toLowerCase()).toContain('cannot be back-dated')
-    expect(swahili['notify.noBackdate'].length).toBeGreaterThan(10)
+    expect(adminCopy['en-KE']['notify.noBackdate'].toLowerCase()).toContain('cannot be back-dated')
+    expect(adminCopy['sw-KE']['notify.noBackdate'].length).toBeGreaterThan(10)
+    expect(reportsCopy['en-KE']['reports.lede.collections-by-day'].toLowerCase()).toContain('reversed')
+    expect(reportsCopy['sw-KE']['reports.id.collections-by-day'].length).toBeGreaterThan(5)
   })
 })
