@@ -19,8 +19,10 @@ import {
 } from '../../ui'
 import { cx } from '../../ui/cx'
 import { Icon, type IconName } from '../../ui/icons'
-import { downloadReportCsv, getAdminMe, getReport } from '../api'
+import { getAdminMe } from '../api'
 import type { AdminKey } from '../copy'
+import { downloadReportCsv, getReport } from '../reports-api'
+import { reportsCopy, type ReportsKey } from '../reports-copy'
 import { formatNairobiDate, formatVolumeM3 } from '../rules'
 import {
   PAYMENT_CHANNELS,
@@ -51,7 +53,7 @@ import { useAdminText } from '../text'
 
 const PAGE_SIZE = 25
 
-const SUMMARY_KEY: Record<SummaryLabel, AdminKey> = {
+const SUMMARY_KEY: Record<SummaryLabel, ReportsKey> = {
   count: 'reports.summary.count',
   collected: 'reports.summary.collected',
   balance: 'reports.summary.balance',
@@ -70,7 +72,7 @@ const SUMMARY_KEY: Record<SummaryLabel, AdminKey> = {
   arrears: 'reports.summary.arrears',
 }
 
-const REASON_KEY: Record<DisconnectionReasonCode, AdminKey> = {
+const REASON_KEY: Record<DisconnectionReasonCode, ReportsKey> = {
   ELIGIBLE: 'reports.reason.ELIGIBLE',
   NO_DELIVERY_PROOF_BY_12TH: 'reports.reason.NO_DELIVERY_PROOF_BY_12TH',
   BALANCE_CLEARED: 'reports.reason.BALANCE_CLEARED',
@@ -93,7 +95,7 @@ const READING_FLAG: Record<string, AdminKey> = {
   PHOTO_PENDING: 'readings.flag.PHOTO_PENDING',
 }
 
-const TARIFF_KEY: Record<(typeof TARIFF_CATEGORIES)[number], AdminKey> = {
+const TARIFF_KEY: Record<(typeof TARIFF_CATEGORIES)[number], ReportsKey> = {
   DOMESTIC: 'reports.tariff.DOMESTIC',
   MULTI_DWELLING: 'reports.tariff.MULTI_DWELLING',
   COMMERCIAL: 'reports.tariff.COMMERCIAL',
@@ -102,7 +104,13 @@ const TARIFF_KEY: Record<(typeof TARIFF_CATEGORIES)[number], AdminKey> = {
 
 type TableRow = ReportRow & { id: string }
 type Phase = 'loading' | 'ready' | 'empty' | 'error' | 'forbidden' | 'unauthorized'
-type Translator = (key: AdminKey) => string
+type Translator = (key: ReportsKey | AdminKey) => string
+
+function useReportText(): Translator {
+  const admin = useAdminText()
+  const { locale } = useI18n()
+  return (key) => (key in reportsCopy['en-KE'] ? reportsCopy[locale][key as ReportsKey] : admin(key as AdminKey))
+}
 
 export interface ReportsViewProps {
   report: ReportId
@@ -217,7 +225,7 @@ export function ReportsView({
   csvAlert = false,
   pageSize = PAGE_SIZE,
 }: ReportsViewProps) {
-  const t = useAdminText()
+  const t = useReportText()
   const { locale } = useI18n()
   const applied = JSON.stringify(filters)
   const [seen, setSeen] = useState(applied)
@@ -458,7 +466,7 @@ export function ReportsView({
 }
 
 function columnsFor(report: ReportId, t: Translator, locale: Locale): DataColumn<TableRow>[] {
-  const header = (key: AdminKey) => t(key)
+  const header = (key: ReportsKey) => t(key)
   if (report === 'collections-by-day') {
     return [
       textColumn('day', header('reports.col.day'), (row) => (row.day ? formatNairobiDate(row.day, locale) : '')),
@@ -708,7 +716,7 @@ function phaseOf(mePending: boolean, meError: unknown, role: string | undefined,
 }
 
 export default function ReportsPage() {
-  const t = useAdminText()
+  const t = useReportText()
   const params = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
