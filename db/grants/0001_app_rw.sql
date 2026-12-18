@@ -28,7 +28,9 @@ GRANT SELECT, INSERT, UPDATE ON
   notifications,
   heartbeat,
   statement_imports,
-  late_fee_job_runs
+  late_fee_job_runs,
+  -- B3.01: link inserts; unlink sets unlinked_at (never DELETE — history stays).
+  customer_identities
 TO app_rw;
 
 -- Statement CSV rows are written once per import (B2.04); never rewritten.

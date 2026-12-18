@@ -31,6 +31,7 @@ import { adminStatementImplementations } from '../apps/api/src/routes/admin-stat
 import { deadLetterImplementations } from '../apps/api/src/routes/dead-letters'
 import { meImplementations } from '../apps/api/src/routes/me'
 import { readingsImplementations } from '../apps/api/src/routes/readings'
+import { portalImplementations } from '../apps/api/src/modules/portal'
 import { signedLinkImplementations } from '../apps/api/src/routes/signed-link'
 import { stkPushImplementations } from '../apps/api/src/routes/stk-push'
 import { readFileSync } from 'node:fs'
@@ -51,6 +52,7 @@ const landedImplementations = [
   ...adminBillingRunImplementations,
   ...adminLateFeeImplementations,
   ...authHookImplementations,
+  ...portalImplementations,
   ...signedLinkImplementations,
   ...adminReportImplementations,
 ]
@@ -160,21 +162,12 @@ describe('501 stubs for unimplemented routes', () => {
         "GET /admin/meters (B3.03)",
         "GET /admin/tariffs (B3.03)",
         "GET /admin/tariffs/{id} (B3.03)",
-        "GET /portal/accounts (B3.01)",
-        "GET /portal/accounts/{accountId}/dashboard (B3.01)",
-        "GET /portal/accounts/{accountId}/invoices (B3.01)",
-        "GET /portal/accounts/{accountId}/invoices/{invoiceId} (B3.01)",
-        "GET /portal/accounts/{accountId}/invoices/{invoiceId}/pdf (B3.01)",
-        "GET /portal/accounts/{accountId}/payments (B3.01)",
-        "GET /portal/me (B3.01)",
-        "PATCH /portal/me (B3.01)",
         "POST /admin/accounts/{accountId}/meter-swaps (B3.03)",
         "POST /admin/approvals/{id}/decide (B3.03)",
         "POST /admin/customers/{id}/data-rights (B3.03)",
         "POST /admin/imports/accounts/confirm (B3.04)",
         "POST /admin/imports/accounts/preview (B3.04)",
         "POST /admin/tariffs/{id}/publish (B3.03)",
-        "POST /portal/link (B3.01)",
         "PUT /admin/billing-settings (B3.03)",
       ]
     `)

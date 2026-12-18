@@ -9,21 +9,28 @@ import {
 import { createMiddleware } from 'hono/factory'
 import { isResidentSignInEnabled } from '../modules/auth/resident-signin'
 import type { AccessJwtVerifier } from './access-jwt'
-import type { CustomerAuth, CustomerLinkLookup } from './customer-auth'
+import type { CustomerAuth, CustomerLinkLookup, VerifiedCustomerToken } from './customer-auth'
 import { bearerToken } from './http'
 import { isCustomerTokenStale } from './iat-check'
 import { roleHasPermission, type Permission } from './roles'
 import type { StaffUserLookup } from './staff-lookup'
 
 export type AuthVariables = {
-  principal: Principal
+  /** Set on staff routes and on linked portal routes. Absent on POST /portal/link. */
+  principal?: Principal
+  /** Set on POST /portal/link after JWT verify (INV-16 link may run before an active link exists). */
+  verifiedCustomer?: VerifiedCustomerToken
 }
 
 export interface AuthServices {
   access: AccessJwtVerifier
   customerAuth: CustomerAuth
   staffUsers: StaffUserLookup
-  customerLinks: CustomerLinkLookup
+  /**
+   * Active CustomerIdentity lookup. Tests inject {@link FakeCustomerLinkLookup}.
+   * When null, portal middleware loads from Hyperdrive (B3.01 production path).
+   */
+  customerLinks: CustomerLinkLookup | null
   /**
    * Issuer of customer tokens (Supabase). Used for INV-17: a Bearer whose
    * issuer matches is treated as a customer token on staff routes.
@@ -123,9 +130,33 @@ export function createStaffAuthMiddleware(services: AuthServices) {
   })
 }
 
+function isPortalLinkPath(method: string, path: string): boolean {
+  return method === 'POST' && (path === '/portal/link' || path.endsWith('/portal/link'))
+}
+
+/** Production path: read active CustomerIdentity through Hyperdrive (B3.01). */
+async function loadActiveLinkFromEnv(
+  env: { HYPERDRIVE?: { connectionString: string } },
+  subject: string,
+): Promise<import('./customer-auth').ActiveCustomerLink | null> {
+  const connectionString = env.HYPERDRIVE?.connectionString
+  if (!connectionString) return null
+  const { connectAppRw, asSqlClient } = await import('../modules/payments/db')
+  const { findActiveCustomerLink } = await import('../modules/portal/identities')
+  const client = await connectAppRw(connectionString)
+  try {
+    return await findActiveCustomerLink(asSqlClient(client), subject)
+  } finally {
+    await client.end().catch(() => undefined)
+  }
+}
+
 /**
  * Portal routes (INV-17): accept only the Supabase customer Bearer.
  * A Cloudflare Access assertion on these paths is rejected.
+ *
+ * POST /portal/link is special (INV-16): JWT + kill switch only — an active
+ * CustomerIdentity is created by the handler, so middleware must not require one.
  */
 export function createPortalAuthMiddleware(services: AuthServices) {
   return createMiddleware<{ Variables: AuthVariables }>(async (c, next) => {
@@ -164,7 +195,16 @@ export function createPortalAuthMiddleware(services: AuthServices) {
       return portalError('UNAUTHENTICATED', 'Invalid Supabase access token')
     }
 
-    const link = await services.customerLinks.findActiveBySubject(verified.subject)
+    // Link endpoint: verified phone JWT is enough; active link is created inside.
+    if (isPortalLinkPath(c.req.method, c.req.path)) {
+      c.set('verifiedCustomer', verified)
+      await next()
+      return
+    }
+
+    const link = services.customerLinks
+      ? await services.customerLinks.findActiveBySubject(verified.subject)
+      : await loadActiveLinkFromEnv(c.env as { HYPERDRIVE?: { connectionString: string } }, verified.subject)
     if (!link) {
       return portalError('NOT_LINKED', 'No active customer link for this sign-in')
     }
@@ -217,15 +257,15 @@ export function requireRoles(...roles: StaffRole[]) {
   })
 }
 
-export function getStaffPrincipal(principal: Principal): StaffPrincipal {
-  if (principal.kind !== 'staff') {
+export function getStaffPrincipal(principal: Principal | undefined): StaffPrincipal {
+  if (!principal || principal.kind !== 'staff') {
     throw new Error('Expected staff principal')
   }
   return principal
 }
 
-export function getCustomerPrincipal(principal: Principal): CustomerPrincipal {
-  if (principal.kind !== 'customer') {
+export function getCustomerPrincipal(principal: Principal | undefined): CustomerPrincipal {
+  if (!principal || principal.kind !== 'customer') {
     throw new Error('Expected customer principal')
   }
   return principal

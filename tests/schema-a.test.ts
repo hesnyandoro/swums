@@ -35,6 +35,7 @@ const APP_RW_PRIVILEGES: Record<string, string> = {
   billing_runs: 'INSERT,SELECT,UPDATE',
   billing_settings: 'INSERT,SELECT',
   customers: 'INSERT,SELECT,UPDATE',
+  customer_identities: 'INSERT,SELECT,UPDATE',
   heartbeat: 'INSERT,SELECT,UPDATE',
   invoice_lines: 'INSERT,SELECT,UPDATE',
   invoices: 'INSERT,SELECT,UPDATE',
@@ -152,9 +153,9 @@ describe.skipIf(!baseUrl)('migration runner on real Postgres', () => {
 
   it('applies a new migration exactly once', async () => {
     const root = scratchRoot()
-    // Next free version after the highest committed migration (currently 0017).
-    writeFileSync(join(root, 'migrations', '0018_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
-    expect((await migrate(database, root, ['migrations'])).applied).toEqual(['migrations/0018_runner_probe.sql'])
+    // Next free version after the highest committed migration (currently 0018).
+    writeFileSync(join(root, 'migrations', '0019_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
+    expect((await migrate(database, root, ['migrations'])).applied).toEqual(['migrations/0019_runner_probe.sql'])
     expect((await migrate(database, root, ['migrations'])).applied).toEqual([])
   })
 
@@ -166,15 +167,15 @@ describe.skipIf(!baseUrl)('migration runner on real Postgres', () => {
 
   it('rolls back a failing migration and records nothing for it', async () => {
     const root = scratchRoot()
-    writeFileSync(join(root, 'migrations', '0018_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
+    writeFileSync(join(root, 'migrations', '0019_runner_probe.sql'), 'CREATE TABLE runner_probe (id integer PRIMARY KEY);\n')
     writeFileSync(
-      join(root, 'migrations', '0019_broken.sql'),
+      join(root, 'migrations', '0020_broken.sql'),
       'CREATE TABLE half_done (id integer);\nSELECT * FROM table_that_does_not_exist;\n',
     )
-    await expect(migrate(database, root, ['migrations'])).rejects.toThrow(/migrations\/0019_broken.sql/)
+    await expect(migrate(database, root, ['migrations'])).rejects.toThrow(/migrations\/0020_broken.sql/)
     const admin = await connect(database)
     try {
-      const history = await admin.query("SELECT 1 FROM swums_meta.schema_migrations WHERE name = '0019_broken.sql'")
+      const history = await admin.query("SELECT 1 FROM swums_meta.schema_migrations WHERE name = '0020_broken.sql'")
       expect(history.rowCount).toBe(0)
       const table = await admin.query("SELECT to_regclass('public.half_done') AS name")
       expect(table.rows[0]?.name).toBeNull()
