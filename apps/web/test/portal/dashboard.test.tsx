@@ -32,6 +32,7 @@ describe('resident dashboard', () => {
       http.get(`${apiBaseUrl}/portal/me`, () =>
         HttpResponse.json({ customer: customerExample, accounts: [accountExample, secondAccount] }),
       ),
+      http.get(`${apiBaseUrl}/portal/accounts`, () => HttpResponse.json([accountExample, secondAccount])),
       http.get(`${apiBaseUrl}/portal/accounts/:accountId/dashboard`, ({ params }) =>
         HttpResponse.json({
           account_id: params.accountId,

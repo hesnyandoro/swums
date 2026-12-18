@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router'
 import { Money } from '../../ui/money'
 import { ErrorState, LoadingState } from '../../ui/states'
 import { StatusBadge } from '../../ui/status-badge'
+import { isForeignAccount } from '../access'
 import { BalanceFigure } from '../balance'
 import { usePortalCopy } from '../copy'
 import { useDashboard, useInvoices, usePortalAccount } from '../data'
@@ -26,7 +27,7 @@ export default function DashboardScreen() {
   const { t, locale } = usePortalCopy()
   const online = useOnline()
   const navigate = useNavigate()
-  const { me, selected, setAccountId, customer } = usePortalAccount()
+  const { me, accounts, selected, setAccountId, customer, pending } = usePortalAccount()
   const dashboard = useDashboard(selected?.id ?? null)
   const invoices = useInvoices(selected?.id ?? null)
 
@@ -40,12 +41,20 @@ export default function DashboardScreen() {
     )
   }
 
-  if (me.isPending || dashboard.isPending) return <LoadingState />
+  if (pending || dashboard.isPending) return <LoadingState />
   if (me.isError || !customer || !selected) {
     return <ErrorState onRetry={() => void me.refetch()} />
   }
   if (dashboard.isError || !dashboard.data) {
-    return <ErrorState onRetry={() => void dashboard.refetch()} />
+    return (
+      <PortalFrame title={t('home')} showNav>
+        <AccountSwitcher accounts={accounts} selected={selected} customerName={customer.name} onSelect={setAccountId} />
+        <ErrorState
+          message={isForeignAccount(dashboard.error) ? t('accountUnavailable') : undefined}
+          onRetry={() => void dashboard.refetch()}
+        />
+      </PortalFrame>
+    )
   }
 
   const balance = dashboard.data.balance
@@ -56,7 +65,7 @@ export default function DashboardScreen() {
   return (
     <PortalFrame title={t('home')} showNav>
       <AccountSwitcher
-        accounts={me.data?.accounts ?? []}
+        accounts={accounts}
         selected={selected}
         customerName={customer.name}
         onSelect={setAccountId}

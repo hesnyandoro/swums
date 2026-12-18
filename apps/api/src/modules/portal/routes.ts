@@ -1,5 +1,5 @@
 /**
- * B3.01 portal route implementations — link, me, accounts, dashboard,
+ * B3.01 portal route implementations — link, unlink, me, accounts, dashboard,
  * invoices, payments. STK Push stays in routes/stk-push.ts (B1.16).
  */
 
@@ -13,6 +13,7 @@ import {
   implement,
   linkPortalAccountRoute,
   listPortalAccountsRoute,
+  unlinkPortalAccountRoute,
   listPortalInvoicesRoute,
   listPortalPaymentsRoute,
   updatePortalProfileRoute,
@@ -33,6 +34,7 @@ import {
   linkPortalAccount,
   listPortalAccountsForCustomer,
   loadPortalMe,
+  unlinkCustomerIdentities,
   updatePortalProfile,
 } from './identities'
 import {
@@ -155,6 +157,33 @@ export function createPortalImplementations(routeDeps: PortalRouteDeps = {}): Ro
     }
   }
 
+  const unlink = async (c: Context) => {
+    const ctx = c as PortalContext
+    try {
+      const verified = ctx.get('verifiedCustomer') as VerifiedCustomerToken | undefined
+      if (!verified) {
+        return c.json(
+          errorEnvelope('UNAUTHENTICATED', 'Missing Supabase access token'),
+          errorStatus('UNAUTHENTICATED'),
+        )
+      }
+      const principal = getCustomerPrincipal(ctx.get('principal'))
+      const clock = clockFromEnv(ctx.env)
+      const count = await withSql(ctx.env, (client) =>
+        unlinkCustomerIdentities(client, {
+          subject: verified.subject,
+          clock,
+          reason: 'Resident unlinked this sign-in',
+          actorCustomerId: principal.customer_id,
+          requestId: c.req.header('cf-ray') ?? undefined,
+        }),
+      )
+      return c.json({ unlinked: count > 0 }, 200)
+    } catch (error) {
+      return portalJsonError(c, error)
+    }
+  }
+
   const listAccounts = async (c: Context) => {
     const ctx = c as PortalContext
     try {
@@ -261,6 +290,7 @@ export function createPortalImplementations(routeDeps: PortalRouteDeps = {}): Ro
     implement(getPortalMeRoute, getMe as never),
     implement(updatePortalProfileRoute, patchMe as never),
     implement(linkPortalAccountRoute, link as never),
+    implement(unlinkPortalAccountRoute, unlink as never),
     implement(listPortalAccountsRoute, listAccounts as never),
     implement(getPortalDashboardRoute, dashboard as never),
     implement(listPortalInvoicesRoute, listInvoices as never),

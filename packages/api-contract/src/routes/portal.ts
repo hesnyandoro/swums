@@ -91,6 +91,27 @@ export const updatePortalProfileRoute = createRoute({
   ),
 })
 
+const UnlinkResultSchema = z
+  .object({
+    unlinked: z.boolean(),
+  })
+  .openapi('UnlinkResult')
+
+export const unlinkPortalAccountRoute = createRoute({
+  method: 'post',
+  path: '/portal/unlink',
+  operationId: 'unlinkPortalAccount',
+  summary:
+    'Unlink this sign-in from its customer. Sets unlinked_at and does not delete the Auth user (spec §9.1, INV-16). The same bearer then fails /portal/* with NOT_LINKED.',
+  tags,
+  'x-swums-owner': 'B3.01',
+  security: security.customer,
+  responses: responses(
+    { 200: json(UnlinkResultSchema, 'Unlinked.', { unlinked: true }) },
+    customerErrors,
+  ),
+})
+
 export const linkPortalAccountRoute = createRoute({
   method: 'post',
   path: '/portal/link',
@@ -288,6 +309,7 @@ export const getPortalPaymentIntentRoute = createRoute({
 export const portalRoutes = [
   getPortalMeRoute,
   updatePortalProfileRoute,
+  unlinkPortalAccountRoute,
   linkPortalAccountRoute,
   listPortalAccountsRoute,
   getPortalDashboardRoute,

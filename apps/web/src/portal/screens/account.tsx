@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ErrorState, LoadingState } from '../../ui/states'
+import { PortalApiError, unlinkPortalAccount } from '../api'
+import { isRevokedSession } from '../access'
 import { usePortalCopy } from '../copy'
 import { usePortalAccount } from '../data'
 import { formatLocalPhone } from '../phone'
@@ -12,9 +14,11 @@ export default function AccountScreen() {
   const { t } = usePortalCopy()
   const online = useOnline()
   const navigate = useNavigate()
-  const { auth, session, setSession } = usePortal()
-  const { me, customer } = usePortalAccount()
-  const [confirm, setConfirm] = useState(false)
+  const { auth, session, setSession, endSession } = usePortal()
+  const { me, customer, accounts, pending } = usePortalAccount()
+  const [confirm, setConfirm] = useState<'sign-out' | 'unlink' | null>(null)
+  const [unlinkError, setUnlinkError] = useState<string | undefined>()
+  const [unlinking, setUnlinking] = useState(false)
 
   if (!online) {
     return (
@@ -25,13 +29,37 @@ export default function AccountScreen() {
       </PortalFrame>
     )
   }
-  if (me.isPending) return <LoadingState />
+  if (pending) return <LoadingState />
   if (me.isError || !customer || !session) return <ErrorState onRetry={() => void me.refetch()} />
+  const accessToken = session.accessToken
 
   async function signOut() {
-    await auth.signOut({ scope: 'local' })
+    try {
+      await auth.signOut({ scope: 'local', accessToken })
+    } catch {
+      // The device still forgets the bearer. The server session expires on its own.
+    }
     setSession(null)
     navigate('/')
+  }
+
+  async function unlink() {
+    if (unlinking) return
+    setUnlinking(true)
+    setUnlinkError(undefined)
+    try {
+      await unlinkPortalAccount(accessToken)
+      setSession(null)
+      navigate('/')
+    } catch (caught) {
+      if (caught instanceof PortalApiError && (isRevokedSession(caught) || caught.status === 401 || caught.status === 403)) {
+        endSession('revoked')
+        navigate('/')
+        return
+      }
+      setUnlinkError(t('unlinkFailed'))
+      setUnlinking(false)
+    }
   }
 
   return (
@@ -48,7 +76,7 @@ export default function AccountScreen() {
       <section className="flex flex-col gap-2">
         <h2 className="text-title">{t('linkedAccounts')}</h2>
         <ul className="border-border divide-divider divide-y rounded-md border">
-          {(me.data?.accounts ?? []).map((account) => (
+          {accounts.map((account) => (
             <li key={account.id} className="flex min-h-tap flex-col justify-center px-3 py-2">
               <span className="font-medium">{account.account_number}</span>
               <span className="text-caption text-muted">{account.property_address}</span>
@@ -56,26 +84,41 @@ export default function AccountScreen() {
           ))}
         </ul>
         <p>{t('unlinkCopy')}</p>
+        {unlinkError ? (
+          <p role="alert" className="text-failed-fg">
+            {unlinkError}
+          </p>
+        ) : null}
+        <WideButton variant="secondary" onClick={() => setConfirm('unlink')}>
+          {t('unlinkAction')}
+        </WideButton>
       </section>
-      <WideButton variant="secondary" onClick={() => setConfirm(true)}>
+      <WideButton variant="secondary" onClick={() => setConfirm('sign-out')}>
         {t('signOut')}
       </WideButton>
       {confirm ? (
         <div className="scrim fixed inset-0 z-20 flex items-center justify-center p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="sign-out-title" className="bg-surface w-full max-w-[328px] rounded-lg p-4 shadow-dialog">
-            <h2 id="sign-out-title" className="text-title">
-              {t('signOutTitle')}
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="account-confirm-title"
+            className="bg-surface w-full max-w-[328px] rounded-lg p-4 shadow-dialog"
+          >
+            <h2 id="account-confirm-title" className="text-title">
+              {confirm === 'unlink' ? t('unlinkTitle') : t('signOutTitle')}
             </h2>
-            <p className="text-muted mt-2">{t('signOutDetail')}</p>
+            <p className="text-muted mt-2">{confirm === 'unlink' ? t('unlinkDetail') : t('signOutDetail')}</p>
             <div className="mt-4 flex flex-col gap-2">
               <WideButton
+                loading={confirm === 'unlink' && unlinking}
                 onClick={() => {
-                  void signOut()
+                  if (confirm === 'unlink') void unlink()
+                  else void signOut()
                 }}
               >
-                {t('signOut')}
+                {confirm === 'unlink' ? t('unlinkAction') : t('signOut')}
               </WideButton>
-              <WideButton variant="secondary" onClick={() => setConfirm(false)}>
+              <WideButton variant="secondary" onClick={() => setConfirm(null)}>
                 {t('cancel')}
               </WideButton>
             </div>

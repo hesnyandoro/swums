@@ -795,6 +795,17 @@
           "email"
         ]
       },
+      "UnlinkResult": {
+        "type": "object",
+        "properties": {
+          "unlinked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "unlinked"
+        ]
+      },
       "LinkResult": {
         "allOf": [
           {
@@ -5778,6 +5789,86 @@
                 },
                 "schema": {
                   "$ref": "#/components/schemas/PortalMe"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or TOKEN_STALE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_LINKED or PHONE_MISMATCH.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "NOT_IMPLEMENTED: the contract route exists but its work item has not landed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE or SERVICE_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/portal/unlink": {
+      "post": {
+        "operationId": "unlinkPortalAccount",
+        "summary": "Unlink this sign-in from its customer. Sets unlinked_at and does not delete the Auth user (spec §9.1, INV-16). The same bearer then fails /portal/* with NOT_LINKED.",
+        "tags": [
+          "portal"
+        ],
+        "x-swums-owner": "B3.01",
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unlinked.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "unlinked": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/UnlinkResult"
                 }
               }
             }

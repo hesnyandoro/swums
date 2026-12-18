@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Money } from '../../ui/money'
 import { EmptyState, ErrorState, LoadingState } from '../../ui/states'
 import { StatusBadge } from '../../ui/status-badge'
+import { isForeignAccount } from '../access'
 import { usePortalCopy } from '../copy'
 import { useInvoice, useInvoices, usePortalAccount } from '../data'
 import { formatNairobiDate } from '../format'
@@ -14,7 +15,7 @@ import { AccountSwitcher } from '../switcher'
 export default function BillsScreen() {
   const { t, locale } = usePortalCopy()
   const online = useOnline()
-  const { me, selected, setAccountId, customer } = usePortalAccount()
+  const { accounts, selected, setAccountId, customer, pending, me } = usePortalAccount()
   const invoices = useInvoices(selected?.id ?? null)
 
   if (!online) {
@@ -26,7 +27,7 @@ export default function BillsScreen() {
       </PortalFrame>
     )
   }
-  if (me.isPending || (selected && invoices.isPending)) return <LoadingState />
+  if (pending || (selected && invoices.isPending)) return <LoadingState />
   if (me.isError || !customer || !selected) return <ErrorState onRetry={() => void me.refetch()} />
 
   const items = invoices.data?.items ?? []
@@ -34,12 +35,17 @@ export default function BillsScreen() {
   return (
     <PortalFrame title={t('bills')} showNav>
       <AccountSwitcher
-        accounts={me.data?.accounts ?? []}
+        accounts={accounts}
         selected={selected}
         customerName={customer.name}
         onSelect={setAccountId}
       />
-      {invoices.isError ? <ErrorState onRetry={() => void invoices.refetch()} /> : null}
+      {invoices.isError ? (
+        <ErrorState
+          message={isForeignAccount(invoices.error) ? t('accountUnavailable') : undefined}
+          onRetry={() => void invoices.refetch()}
+        />
+      ) : null}
       {items.length === 0 && !invoices.isError ? (
         <EmptyState title={t('billsEmpty')} detail={t('billsEmptyDetail')} />
       ) : (
@@ -86,7 +92,12 @@ export function InvoiceScreen() {
   }
   if (invoice.isPending) return <LoadingState />
   if (invoice.isError || !invoice.data || !selected || !session) {
-    return <ErrorState onRetry={() => void invoice.refetch()} />
+    return (
+      <ErrorState
+        message={isForeignAccount(invoice.error) ? t('accountUnavailable') : undefined}
+        onRetry={() => void invoice.refetch()}
+      />
+    )
   }
 
   const bill = invoice.data

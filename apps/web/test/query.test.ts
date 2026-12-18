@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PortalApiError } from '../src/portal/api'
 import { HttpError, WEAK_LINK_MAX_RETRIES, shouldRetryQuery, weakLinkRetryDelay } from '../src/query'
 
 describe('weak-link query retry', () => {
@@ -18,5 +19,8 @@ describe('weak-link query retry', () => {
     expect(shouldRetryQuery(WEAK_LINK_MAX_RETRIES, new TypeError('Failed to fetch'))).toBe(false)
     expect(shouldRetryQuery(0, new HttpError(404, 'missing'))).toBe(false)
     expect(shouldRetryQuery(0, new HttpError(401, 'sign in'))).toBe(false)
+    expect(shouldRetryQuery(0, new PortalApiError(503, 'SIGNIN_DISABLED', 'Resident sign-in is not available'))).toBe(
+      false,
+    )
   })
 })

@@ -1,6 +1,7 @@
 import { DateTime, Money } from '../../ui/money'
 import { EmptyState, ErrorState, LoadingState } from '../../ui/states'
 import { StatusBadge } from '../../ui/status-badge'
+import { isForeignAccount } from '../access'
 import { usePortalCopy } from '../copy'
 import { usePortalAccount, useReceipts } from '../data'
 import { PortalFrame } from '../frame'
@@ -15,7 +16,7 @@ function receiptBadge(status: 'UNMATCHED' | 'CONFIRMED' | 'REVERSED'): 'UNMATCHE
 export default function PaymentsScreen() {
   const { t } = usePortalCopy()
   const online = useOnline()
-  const { me, selected, setAccountId, customer } = usePortalAccount()
+  const { accounts, selected, setAccountId, customer, pending, me } = usePortalAccount()
   const receipts = useReceipts(selected?.id ?? null)
 
   if (!online) {
@@ -27,7 +28,7 @@ export default function PaymentsScreen() {
       </PortalFrame>
     )
   }
-  if (me.isPending || (selected && receipts.isPending)) return <LoadingState />
+  if (pending || (selected && receipts.isPending)) return <LoadingState />
   if (me.isError || !customer || !selected) return <ErrorState onRetry={() => void me.refetch()} />
 
   const items = receipts.data?.items ?? []
@@ -35,12 +36,17 @@ export default function PaymentsScreen() {
   return (
     <PortalFrame title={t('payments')} showNav>
       <AccountSwitcher
-        accounts={me.data?.accounts ?? []}
+        accounts={accounts}
         selected={selected}
         customerName={customer.name}
         onSelect={setAccountId}
       />
-      {receipts.isError ? <ErrorState onRetry={() => void receipts.refetch()} /> : null}
+      {receipts.isError ? (
+        <ErrorState
+          message={isForeignAccount(receipts.error) ? t('accountUnavailable') : undefined}
+          onRetry={() => void receipts.refetch()}
+        />
+      ) : null}
       {items.length === 0 && !receipts.isError ? (
         <EmptyState title={t('paymentsEmpty')} detail={t('paymentsEmptyDetail')} />
       ) : (

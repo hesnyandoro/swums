@@ -24,7 +24,8 @@ function intent(overrides: Partial<PaymentIntent>): PaymentIntent {
 
 async function openPayForm() {
   renderPortal({ initialSession: residentSession(), path: '/pay' })
-  expect(await screen.findByRole('textbox', { name: 'Amount (KSh)' })).toHaveValue('3370')
+  await screen.findByRole('textbox', { name: 'Amount (KSh)' })
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Amount (KSh)' })).toHaveValue('3370'))
 }
 
 describe('STK push', () => {

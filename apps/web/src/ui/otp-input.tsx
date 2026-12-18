@@ -106,7 +106,7 @@ export function OtpInput({ value, onChange, length = 6, label, helper, error, id
         ))}
       </div>
       {error ? (
-        <p id={errorId} className="text-caption text-failed-fg">
+        <p id={errorId} role="alert" className="text-caption text-failed-fg">
           {error}
         </p>
       ) : null}

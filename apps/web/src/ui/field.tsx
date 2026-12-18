@@ -48,7 +48,7 @@ export function FieldChrome({
       </label>
       {children}
       {error ? (
-        <p id={errorId} className="text-caption text-failed-fg">
+        <p id={errorId} role="alert" className="text-caption text-failed-fg">
           {error}
         </p>
       ) : null}
