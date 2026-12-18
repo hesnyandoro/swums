@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import type { PaymentIntent } from '@swums/api-contract'
 import { useI18n } from '../../i18n'
@@ -38,15 +38,8 @@ function PayForm() {
   const [amountError, setAmountError] = useState<string | undefined>()
   const [phoneError, setPhoneError] = useState<string | undefined>()
   const [pending, setPending] = useState(false)
+  const [seededAccountId, setSeededAccountId] = useState<string | null>(null)
   const lock = useRef(false)
-  const seeded = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (!dashboard.data || !selected) return
-    if (seeded.current === selected.id) return
-    seeded.current = selected.id
-    setAmount(payableWholeShillings(dashboard.data.balance) ?? '')
-  }, [dashboard.data, selected])
 
   if (!online) {
     return (
@@ -69,6 +62,12 @@ function PayForm() {
   }
 
   const payable = payableWholeShillings(dashboard.data.balance)
+  // Seed during render so the first committed form already shows the balance.
+  // An effect left one paint with an empty amount, which the pay test raced.
+  if (seededAccountId !== selected.id) {
+    setSeededAccountId(selected.id)
+    setAmount(payable ?? '')
+  }
 
   async function submit() {
     if (!session || !selected || !payable || lock.current) return
